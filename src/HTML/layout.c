@@ -392,7 +392,7 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
     }
 }
 
-LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
+LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent, int *hasParentChanged)
 {
     if (!root)
     {
@@ -414,8 +414,6 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
         }
 
         LayoutNode *node = calloc(1, sizeof(LayoutNode));
-
-        // if(tnode->name) printf("%s\n", tnode->name);
 
         node->parent = parent;
         node->prev = last;
@@ -444,11 +442,13 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
                 aNode->tag = NULL;
                 aNode->type = 2;
 
-                if (last)
-                    last->next = aNode;
+                // if (last)
+                //     last->next = aNode;
 
                 if (aNode->parent)
                 {
+                    if (aNode->parent->lastChild)
+                        aNode->parent->lastChild->next = aNode;
                     aNode->parent->lastChild = aNode;
                 }
 
@@ -462,7 +462,7 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
                 }
 
                 double wdth = 0, hght = 0;
-                node->child = createLayoutTree(tnode->child, node);
+                node->child = createLayoutTree(tnode->child, node, hasParentChanged);
 
                 tnode = tnode->next;
 
@@ -470,8 +470,9 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
             }
             else
             {
-                if (last)
-                    last->next = node;
+                if (parent && parent->lastChild)
+                    parent->lastChild->next = node;
+
                 last = node;
 
                 if (parent)
@@ -492,7 +493,7 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
         if (tnode->style.displayOuter == DISPLAY_OUTER_BLOCK)
         {
 
-            node->child = createLayoutTree(tnode->child, node);
+            node->child = createLayoutTree(tnode->child, node, hasParentChanged);
 
             if ((tnode->prev && tnode->prev->isText) || (tnode->prev && tnode->prev->style.displayOuter == DISPLAY_OUTER_INLINE) || (parent && parent->type == 2) || (parent && parent->tag && parent->tag->style.displayOuter == DISPLAY_OUTER_INLINE))
             {
@@ -500,6 +501,8 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
                 {
                     returnLayout = 0;
                 }
+
+                *hasParentChanged = 1;
 
                 while (parent && (parent->type == 2 || parent->tag->style.displayOuter == DISPLAY_OUTER_INLINE))
                 {
@@ -539,10 +542,30 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
 
         else if (tnode->style.displayOuter == DISPLAY_OUTER_INLINE)
         {
-            if ((tnode->prev && !tnode->prev->isText && tnode->prev->style.displayOuter == DISPLAY_OUTER_BLOCK) || (tnode->prev == NULL && tnode->parent && tnode->parent->style.displayOuter == DISPLAY_OUTER_BLOCK))
+            if (*hasParentChanged || (tnode->prev && !tnode->prev->isText && tnode->prev->style.displayOuter == DISPLAY_OUTER_BLOCK) || (tnode->prev == NULL && tnode->parent && tnode->parent->style.displayOuter == DISPLAY_OUTER_BLOCK))
             {
                 // printf("%s : %s :: %d - %d\n", tnode->name, tnode->parent->name, (tnode->prev && tnode->prev->style.displayOuter == DISPLAY_OUTER_BLOCK) , (!tnode->prev && tnode->parent && tnode->parent->style.displayOuter == DISPLAY_OUTER_BLOCK));
                 // if(tnode->prev) printf("%s\n", tnode->prev->name);
+
+                if (*hasParentChanged == 1)
+                {
+                    while (parent && (parent->type == 2 || parent->tag->style.displayOuter == DISPLAY_OUTER_INLINE))
+                    {
+                        parent = parent->parent;
+                    }
+
+                    node->parent = parent;
+
+                    if (parent)
+                    {
+                        last = parent->lastChild;
+                    }
+                    else
+                        last = NULL;
+
+                    *hasParentChanged = 0;
+                }
+
                 LayoutNode *aNode = calloc(1, sizeof(LayoutNode));
                 aNode->child = node;
                 aNode->parent = node->parent;
@@ -577,7 +600,7 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
                 }
 
                 double wdth = 0, hght = 0;
-                node->child = createLayoutTree(tnode->child, node);
+                node->child = createLayoutTree(tnode->child, node, hasParentChanged);
 
                 tnode = tnode->next;
 
@@ -585,6 +608,27 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
             }
             else
             {
+
+                if (*hasParentChanged == 1)
+                {
+
+                    while (parent && (parent->type == 2 || parent->tag->style.displayOuter == DISPLAY_OUTER_INLINE))
+                    {
+                        parent = parent->parent;
+                    }
+
+                    node->parent = parent;
+
+                    if (parent)
+                    {
+                        last = parent->lastChild;
+                    }
+                    else
+                        last = NULL;
+
+                    *hasParentChanged = 0;
+                }
+
                 if (last)
                     last->next = node;
                 last = node;
@@ -598,7 +642,7 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent)
                     layout = node;
 
                 double wdth = 0, hght = 0;
-                node->child = createLayoutTree(tnode->child, node);
+                node->child = createLayoutTree(tnode->child, node, hasParentChanged);
 
                 tnode = tnode->next;
                 continue;
@@ -647,7 +691,6 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
             }
             else
             {
-                node->layout.h = 0; node->lines = NULL; node->lastLine = NULL;
                 if (node->tag->style.width)
                 {
                     node->layout.w = node->tag->style.paddingleft + node->tag->style.width + node->tag->style.paddingright;
@@ -683,6 +726,10 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
         }
         else
         {
+            node->layout.h = 0;
+            node->lines = NULL;
+            node->lastLine = NULL;
+
             node->layout.x = offX;
             node->layout.y = offY;
 
@@ -786,28 +833,28 @@ void IFCLayout(LayoutNode *root, LayoutNode *parent, double x, double y, double 
                     line = l;
                     line->height = word->height;
                     parent->layout.h += line->height;
-                    printf("\n");
+                    // printf("\n");
                 }
-                else
-                {
-                    if (line->lastWord)
-                        line->lastWord->next = word;
-                }
+                // else
+                // {
+                //     // if (line->lastWord)
+                //     //     line->lastWord->next = word;
+                // }
 
-                *w += word->width;
+                // *w += word->width;
                 if (line->height < word->height)
                 {
-                    line->height = word->height;
                     if (line->text)
                     {
-                        parent->layout.h = parent->layout.h - line->lastWord->layout.h + word->height;
+                        parent->layout.h = parent->layout.h - line->height + word->height;
 
                         Text *t = line->text;
                         while (t)
                         {
-                            t->layout.y = parent->layout.y + parent->layout.h - word->height;
+                            t->layout.y = parent->layout.y + parent->layout.h - t->height;
                             t = t->next;
                         }
+                        line->height = word->height;
                     }
                 }
             }
@@ -828,7 +875,12 @@ void IFCLayout(LayoutNode *root, LayoutNode *parent, double x, double y, double 
                     line = l;
                     line->height = word->height;
                     parent->layout.h += line->height;
-                    printf("\n");
+                    // printf("\n");
+                }
+                else
+                {
+                    if (line->lastWord)
+                        line->lastWord->next = word;
                 }
 
                 if (line->text)

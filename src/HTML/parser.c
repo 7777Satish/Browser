@@ -533,7 +533,9 @@ void createDOM(char *file_content, Tab **tab)
     // printf("\n\n\n\n\nNEWTAB\n\n\n");
 
     double wdth = 0, hgt = 0;
-    (*tab)->LAYOUT = createLayoutTree(list, NULL);
+
+    int hasParentChanged = 0;
+    (*tab)->LAYOUT = createLayoutTree(list, NULL, &hasParentChanged);
     BFCLayout((*tab)->LAYOUT, 0, 0, &wdth, &hgt, 0);
     if ((*tab)->LAYOUT)
         (*tab)->MAXHEIGHT = (*tab)->LAYOUT->layout.h;

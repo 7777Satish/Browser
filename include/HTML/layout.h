@@ -52,7 +52,7 @@ typedef struct LayoutNode{
     struct LayoutNode* lastChild;
 } LayoutNode;
 
-LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent);
+LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent, int *hasParentChanged);
 void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent);
 void layout(TagNode *root, double x, double y, double *width, double *height);
 void printLayoutTree(LayoutNode* root, int off);
