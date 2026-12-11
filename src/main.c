@@ -20,7 +20,7 @@ int main()
     SDL_Event event;
 
     addTab("New Tab", "");
-    addTab("Google", "");
+    // addTab("Google", "");
 
     while (running)
     {

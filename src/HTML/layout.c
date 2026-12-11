@@ -676,18 +676,17 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
 
             double width = 0, height = 0;
 
-            if (fitContent || (node->tag && node->tag->style.fitContent))
+            int ownFit = node->tag->style.fitContent;
+
+            if (node->tag->style.width && !ownFit)
             {
-                if (!node->tag->style.fitContent)
-                {
-                    BFCLayout(node->child, node->layout.x, node->layout.y, &width, &height, 0);
-                    node->layout.w = node->tag->style.paddingleft + node->tag->style.width + node->tag->style.paddingright;
-                }
-                else
-                {
-                    BFCLayout(node->child, node->layout.x, node->layout.y, &width, &height, 1);
-                    node->layout.w = node->tag->style.paddingleft + width + node->tag->style.paddingright;
-                }
+                node->layout.w = node->tag->style.paddingleft + node->tag->style.width + node->tag->style.paddingright;
+                BFCLayout(node->child, node->layout.x, node->layout.y, &width, &height, 0);
+            }
+            else if (fitContent || ownFit)
+            {
+                BFCLayout(node->child, node->layout.x, node->layout.y, &width, &height, 1);
+                node->layout.w = node->tag->style.paddingleft + width + node->tag->style.paddingright;
             }
             else
             {
@@ -746,7 +745,6 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
             }
             else
             {
-
                 double wdth = 0, hgth = 0;
 
                 IFCLayout(node->child, node, node->layout.x, node->layout.y, &wdth, &hgth, fitContent);

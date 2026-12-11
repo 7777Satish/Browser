@@ -414,7 +414,7 @@ int parseDimension(char *value, int start, int end, int *type)
 
     while (i < end && value[i] != ';' && isdigit(value[i]))
     {
-        num += num * 10 + ((int)value[i] - '0');
+        num = num * 10 + ((int)value[i] - '0');
         i++;
     }
 
