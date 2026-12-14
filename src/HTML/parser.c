@@ -536,13 +536,13 @@ void createDOM(char *file_content, Tab **tab)
 
     int hasParentChanged = 0;
     (*tab)->LAYOUT = createLayoutTree(list, NULL, &hasParentChanged);
-    BFCLayout((*tab)->LAYOUT, 0, 0, &wdth, &hgt, 0);
+    BFCLayout((*tab)->LAYOUT, 0, 0, &wdth, &hgt, 0, 0);
     if ((*tab)->LAYOUT)
         (*tab)->MAXHEIGHT = (*tab)->LAYOUT->layout.h;
     else
         (*tab)->MAXHEIGHT = 0;
     // printf("\n\n");
-    // printLayoutTree((*tab)->LAYOUT, 0);
+    printLayoutTree((*tab)->LAYOUT, 0);
 }
 
 void freeDOM(TagNode *DOM)

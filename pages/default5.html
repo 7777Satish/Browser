@@ -7,7 +7,7 @@
   <title>Document</title>
 </head>
 
-<body style="width: 400px; background-color: rgb(255, 255, 255);">
+<body style="width: 400px; background: rgb(255, 255, 255);">
   <span>
     <span style="font-size: 24px; color: rgb(0, 0, 255);">First</span>
     <span style="font-size: 16px; color: rgb(255, 0, 0);">
@@ -23,7 +23,7 @@
     styling.</span>
 
 
-  <div style="width: fit-content; background-color: rgb(255, 255, 255);">
+  <div style="width: max-content; background: rgb(255, 255, 255);">
     <span>
       <span>
         Seventh
@@ -40,6 +40,48 @@
         </span>
       </span>
     </span>
+  </div>
+
+  <h2 style="margin-top: 32px; color: rgb(35, 55, 80);">Flexbox playground</h2>
+  <p>Rows, columns, spacing, alignment, wrapping, and nested flex containers.</p>
+
+  <div style="margin-top: 16px; padding: 12px; background: rgb(238, 244, 250);">
+    <b>1. Row with fixed-size items and gap</b>
+    <div style="display: flex; gap: 8px; width: 360px; height: 64px; padding: 8px; background: rgb(220, 232, 245);">
+      <div style="width: 64px; height: 40px; background: rgb(87, 145, 210); color: rgb(255, 255, 255);">One</div>
+      <div style="width: 96px; height: 40px; background: rgb(75, 170, 145); color: rgb(255, 255, 255);">Two</div>
+      <div style="width: 120px; height: 40px; background: rgb(231, 153, 71); color: rgb(255, 255, 255);">Three</div>
+    </div>
+  </div>
+
+  <div style="margin-top: 16px; padding: 12px; background: rgb(238, 244, 250);">
+    <b>2. Column direction with centered items</b>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 240px; padding: 8px; background: rgb(220, 232, 245);">
+      <div style="width: 180px; height: 32px; background: rgb(87, 145, 210); color: rgb(255, 255, 255);">Wide item</div>
+      <div style="width: 120px; height: 32px; background: rgb(75, 170, 145); color: rgb(255, 255, 255);">Medium</div>
+      <div style="width: 64px; height: 32px; background: rgb(231, 153, 71); color: rgb(255, 255, 255);">Small</div>
+    </div>
+  </div>
+
+  <div style="margin-top: 16px; padding: 12px; background: rgb(238, 244, 250);">
+    <b>3. Wrapping row with narrow container</b>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; width: 220px; padding: 8px; background: rgb(220, 232, 245);">
+      <div style="width: 96px; height: 40px; background: rgb(87, 145, 210); color: rgb(255, 255, 255);">A</div>
+      <div style="width: 96px; height: 40px; background: rgb(75, 170, 145); color: rgb(255, 255, 255);">B</div>
+      <div style="width: 96px; height: 40px; background: rgb(231, 153, 71); color: rgb(255, 255, 255);">C</div>
+      <div style="width: 96px; height: 40px; background: rgb(190, 110, 150); color: rgb(255, 255, 255);">D</div>
+    </div>
+  </div>
+
+  <div style="margin-top: 16px; padding: 12px; background: rgb(238, 244, 250);">
+    <b>4. Nested flex rows and different item sizes</b>
+    <div style="display: flex; gap: 8px; width: 360px; padding: 8px; background: rgb(220, 232, 245);">
+      <div style="width: 150px; height: 56px; background: rgb(87, 145, 210); color: rgb(255, 255, 255);">Outer item</div>
+      <div style="display: flex; gap: 4px; width: 194px; padding: 4px; background: rgb(75, 170, 145);">
+        <div style="width: 80px; height: 48px; background: rgb(231, 153, 71); color: rgb(255, 255, 255);">Inner A</div>
+        <div style="width: 100px; height: 48px; background: rgb(190, 110, 150); color: rgb(255, 255, 255);">Inner B</div>
+      </div>
+    </div>
   </div>
 </body>
 

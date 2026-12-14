@@ -3,6 +3,64 @@
 #include "HTML/parser.h"
 #include "utils/mouse.h"
 
+static double tagFontSizePx(const TagNode *tag)
+{
+    if (!tag)
+        return 16;
+
+    double parentFontSize = tagFontSizePx(tag->parent);
+    CSSLength size = tag->style.fontsize;
+    if (cssLengthIsAuto(size))
+        return parentFontSize;
+
+    return cssLengthToPixels(size, parentFontSize, WINDOW_W, WINDOW_H,
+                             parentFontSize, 16);
+}
+
+static double tagLengthPx(const TagNode *tag, CSSLength length, const char *property)
+{
+    if (!tag)
+        return 0;
+
+    double parentFontSize = tagFontSizePx(tag->parent);
+    double basis = WINDOW_W;
+    if (!strcmp(property, "height") || !strcmp(property, "maxHeight"))
+        basis = tag->parent && tag->parent->layout.h > 0 ? tag->parent->layout.h : WINDOW_H;
+    else if (!strcmp(property, "fontsize"))
+        basis = parentFontSize;
+    else if (tag->parent && tag->parent->layout.w > 0)
+        basis = tag->parent->layout.w;
+
+    double fontSize = !strcmp(property, "lineheight") ? tagFontSizePx(tag) : parentFontSize;
+    return cssLengthToPixels(length, basis, WINDOW_W, WINDOW_H, fontSize, 16);
+}
+
+static int cssLengthHasNumericValue(CSSLength length)
+{
+    switch (length.unit)
+    {
+    case CSS_PX:
+    case CSS_PERCENT:
+    case CSS_VW:
+    case CSS_VH:
+    case CSS_EM:
+    case CSS_REM:
+    case CSS_PT:
+        return 1;
+    case CSS_AUTO:
+    case CSS_FIT_CONTENT:
+    case CSS_MIN_CONTENT:
+    case CSS_MAX_CONTENT:
+        return 0;
+    }
+
+    return 0;
+}
+
+#define CSSPX(tag, property) tagLengthPx((tag), (tag)->style.property, #property)
+#define CSS_SPECIFIED(tag, property) (!cssLengthIsAuto((tag)->style.property))
+#define CSS_NUMERIC(tag, property) (cssLengthHasNumericValue((tag)->style.property))
+
 void IFCLayout(LayoutNode *root, LayoutNode *parent, double x, double y, double *w, double *h, int fitContent);
 
 void flexLayout(TagNode *root, double x, double y, int *width, int *height);
@@ -30,17 +88,17 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
         {
             TTF_Font *font;
 
-            if (root->style.fontweight >= 500)
+            if (root->style.fontweight.value >= 500)
             {
-                font = TTF_OpenFont("assets/Poppins/Poppins-Bold.ttf", root->style.fontsize);
+                font = TTF_OpenFont("assets/Poppins/Poppins-Bold.ttf", CSSPX(root, fontsize));
             }
-            else if (root->style.fontweight >= 400)
+            else if (root->style.fontweight.value >= 400)
             {
-                font = TTF_OpenFont("assets/Poppins/Poppins-Medium.ttf", root->style.fontsize);
+                font = TTF_OpenFont("assets/Poppins/Poppins-Medium.ttf", CSSPX(root, fontsize));
             }
             else
             {
-                font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", root->style.fontsize);
+                font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", CSSPX(root, fontsize));
             }
 
             root->text = parseText(root->content, font, root->style.color);
@@ -69,8 +127,8 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
                     if (x + node->width >= lastBlock->layout.w)
                     {
                         x = 0;
-                        if (root->style.lineheight)
-                            y += root->style.lineheight;
+                        if (CSS_SPECIFIED(root, lineheight))
+                            y += CSSPX(root, lineheight);
                         else
                             y += root->text->height;
                     }
@@ -101,8 +159,8 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
                     if (x + node->width >= root->layout.w)
                     {
                         x = 0;
-                        if (root->style.lineheight)
-                            y += root->style.lineheight;
+                        if (CSS_SPECIFIED(root, lineheight))
+                            y += CSSPX(root, lineheight);
                         else
                             y += root->text->height;
                     }
@@ -140,14 +198,14 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
                         lastBlock = lastBlock->parent;
                     }
 
-                    if (root->style.width)
-                        root->layout.w = root->style.width + root->style.paddingright + root->style.paddingleft;
+                    if (CSS_NUMERIC(root, width))
+                        root->layout.w = CSSPX(root, width) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
                     else
-                        root->layout.w = lastBlock->layout.w - root->parent->style.paddingright - root->parent->style.paddingleft + root->style.paddingright + root->style.paddingleft;
+                        root->layout.w = lastBlock->layout.w - CSSPX(root->parent, paddingright) - CSSPX(root->parent, paddingleft) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
                     // }
 
-                    root->layout.x = lastBlock->layout.x + lastBlock->style.paddingleft + root->style.marginleft;
-                    root->layout.y = y + root->style.margintop;
+                    root->layout.x = lastBlock->layout.x + CSSPX(lastBlock, paddingleft) + CSSPX(root, marginleft);
+                    root->layout.y = y + CSSPX(root, margintop);
 
                     // if (root->parent->style.displayInner == DISPLAY_INNER_FLEX && root->parent->style.alignItems == 2)
                     // {
@@ -156,51 +214,51 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
 
                     double wdth = 0, hght = 0;
                     if (root->child)
-                        layout(root->child, root->layout.x + root->style.paddingleft, root->layout.y + root->style.paddingtop, &wdth, &hght);
+                        layout(root->child, root->layout.x + CSSPX(root, paddingleft), root->layout.y + CSSPX(root, paddingtop), &wdth, &hght);
 
                     if (!strcasecmp(root->name, "br"))
                     {
                         hght += 20;
                     }
-                    hght += root->style.paddingtop + root->style.paddingbottom;
-                    if (root->style.height)
-                        hght = root->style.height + root->style.paddingtop + root->style.paddingbottom;
+                    hght += CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
+                    if (CSS_NUMERIC(root, height))
+                        hght = CSSPX(root, height) + CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
                     root->layout.h = hght;
-                    *height += hght + root->style.margintop + root->style.marginbottom;
-                    *width += root->layout.w + root->style.marginleft + root->style.marginright;
+                    *height += hght + CSSPX(root, margintop) + CSSPX(root, marginbottom);
+                    *width += root->layout.w + CSSPX(root, marginleft) + CSSPX(root, marginright);
 
-                    // layout(root->next, root->layout.x - root->style.marginleft, root->layout.y + root->layout.h + root->style.marginbottom, width, height);
+                    // layout(root->next, root->layout.x - CSSPX(root, marginleft), root->layout.y + root->layout.h + CSSPX(root, marginbottom), width, height);
                     // return;
                 }
                 else if (root->style.displayOuter == DISPLAY_OUTER_INLINE)
                 {
-                    // if (root->style.width)
-                    //     root->layout.w = root->style.width + root->style.paddingright + root->style.paddingleft;
+                    // if (CSSPX(root, width))
+                    //     root->layout.w = CSSPX(root, width) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
                     // else
-                    //     root->layout.w = root->parent->layout.w - root->parent->style.paddingright - root->parent->style.paddingleft + root->style.paddingright + root->style.paddingleft;
+                    //     root->layout.w = root->parent->layout.w - CSSPX(root->parent, paddingright) - CSSPX(root->parent, paddingleft) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
                     // }
 
-                    root->layout.x = x + root->style.marginleft;
-                    root->layout.y = y + root->style.margintop;
+                    root->layout.x = x + CSSPX(root, marginleft);
+                    root->layout.y = y + CSSPX(root, margintop);
                     if (root->parent->style.alignItems == 2)
                     {
                         root->layout.x = x + root->parent->layout.w / 2 - root->layout.w / 2;
                     }
 
-                    double wdth = root->style.paddingleft + root->style.paddingright, hght = root->style.paddingtop + root->style.paddingbottom;
+                    double wdth = CSSPX(root, paddingleft) + CSSPX(root, paddingright), hght = CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
                     if (root->child)
-                        layout(root->child, root->layout.x + root->style.paddingleft, root->layout.y + root->style.paddingtop, &wdth, &hght);
+                        layout(root->child, root->layout.x + CSSPX(root, paddingleft), root->layout.y + CSSPX(root, paddingtop), &wdth, &hght);
 
-                    hght += root->style.paddingtop + root->style.paddingbottom;
-                    if (root->style.height)
-                        hght = root->style.height + root->style.paddingtop + root->style.paddingbottom;
+                    hght += CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
+                    if (CSS_NUMERIC(root, height))
+                        hght = CSSPX(root, height) + CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
                     root->layout.h = hght;
 
-                    if (root->style.width)
-                        wdth = root->style.width + root->style.paddingleft + root->style.paddingright;
+                    if (CSS_NUMERIC(root, width))
+                        wdth = CSSPX(root, width) + CSSPX(root, paddingleft) + CSSPX(root, paddingright);
                     root->layout.w = wdth;
-                    *height += hght + root->style.margintop + root->style.marginbottom;
-                    *width += root->layout.w + root->style.marginleft + root->style.marginright;
+                    *height += hght + CSSPX(root, margintop) + CSSPX(root, marginbottom);
+                    *width += root->layout.w + CSSPX(root, marginleft) + CSSPX(root, marginright);
                 }
             }
             else if (root->parent->style.displayInner == DISPLAY_INNER_FLEX)
@@ -208,10 +266,10 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
                 if (root->parent->style.flexDirection == 0)
                 { // Row
 
-                    root->layout.x = x + root->style.marginleft;
-                    root->layout.y = y + root->style.margintop;
+                    root->layout.x = x + CSSPX(root, marginleft);
+                    root->layout.y = y + CSSPX(root, margintop);
 
-                    int availWidth = root->parent->layout.w - root->parent->style.paddingleft - root->parent->style.paddingright;
+                    int availWidth = root->parent->layout.w - CSSPX(root->parent, paddingleft) - CSSPX(root->parent, paddingright);
                     int count = 0;
                     int i = 0;
                     TagNode *node = root->parent->child;
@@ -219,65 +277,66 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
                     {
                         if (node == root)
                             i = count;
-                        if (node->style.width)
+                        if (CSS_NUMERIC(node, width))
                         {
-                            availWidth -= node->style.width;
+                            availWidth -= CSSPX(node, width);
                         }
                         else
                             count++;
-                        availWidth -= node->parent->style.gap;
-                        availWidth -= node->style.paddingright + node->style.paddingleft + node->style.marginleft + node->style.marginright;
+                        availWidth -= CSSPX(node->parent, gap);
+                        ;
+                        availWidth -= CSSPX(node, paddingright) + CSSPX(node, paddingleft) + CSSPX(node, marginleft) + CSSPX(node, marginright);
                         node = node->next;
                     }
-                    if (root->style.width)
-                        root->layout.w = root->style.width + root->style.paddingright + root->style.paddingleft;
+                    if (CSS_NUMERIC(root, width))
+                        root->layout.w = CSSPX(root, width) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
                     else
-                        root->layout.w = (availWidth) / count + root->style.paddingright + root->style.paddingleft;
+                        root->layout.w = (availWidth) / count + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
 
-                    double wdth = 0, hght = root->style.paddingtop + root->style.paddingbottom;
+                    double wdth = 0, hght = CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
                     if (root->child)
-                        layout(root->child, root->layout.x + root->style.paddingleft, root->layout.y + root->style.paddingtop, &wdth, &hght);
-                    hght += root->style.paddingtop + root->style.paddingbottom;
-                    if (root->style.height)
-                        hght = root->style.height + root->style.paddingtop + root->style.paddingbottom;
+                        layout(root->child, root->layout.x + CSSPX(root, paddingleft), root->layout.y + CSSPX(root, paddingtop), &wdth, &hght);
+                    hght += CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
+                    if (CSS_NUMERIC(root, height))
+                        hght = CSSPX(root, height) + CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
                     root->layout.h = hght;
 
-                    double h = hght + root->style.margintop + root->style.marginbottom;
+                    double h = hght + CSSPX(root, margintop) + CSSPX(root, marginbottom);
                     if (h > *height)
                         *height = h;
-                    *width += root->layout.w + root->style.marginleft + root->style.marginright;
+                    *width += root->layout.w + CSSPX(root, marginleft) + CSSPX(root, marginright);
                 }
                 else
                 { // Column
                     //     if (root->style.display == BLOCK || root->style.display == FLEX || root->style.display == GRID)
                     //     {
-                    if (root->style.width)
-                        root->layout.w = root->style.width + root->style.paddingright + root->style.paddingleft;
+                    if (CSS_NUMERIC(root, width))
+                        root->layout.w = CSSPX(root, width) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
                     else
-                        root->layout.w = root->parent->layout.w - root->parent->style.paddingright - root->parent->style.paddingleft + root->style.paddingright + root->style.paddingleft;
+                        root->layout.w = root->parent->layout.w - CSSPX(root->parent, paddingright) - CSSPX(root->parent, paddingleft) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
                     // }
 
-                    root->layout.x = x + root->style.marginleft;
+                    root->layout.x = x + CSSPX(root, marginleft);
                     if (root->parent->style.alignItems == 2)
                     {
                         root->layout.x = x + root->parent->layout.w / 2 - root->layout.w / 2;
                     }
-                    root->layout.y = y + root->style.margintop;
+                    root->layout.y = y + CSSPX(root, margintop);
 
-                    double wdth = 0, hght = root->style.paddingtop + root->style.paddingbottom;
+                    double wdth = 0, hght = CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
                     if (root->child)
-                        layout(root->child, root->layout.x + root->style.paddingleft, root->layout.y + root->style.paddingtop, &wdth, &hght);
+                        layout(root->child, root->layout.x + CSSPX(root, paddingleft), root->layout.y + CSSPX(root, paddingtop), &wdth, &hght);
 
                     if (!strcasecmp(root->name, "br"))
                     {
                         hght += 20;
                     }
-                    hght += root->style.paddingtop + root->style.paddingbottom;
-                    if (root->style.height)
-                        hght = root->style.height + root->style.paddingtop + root->style.paddingbottom;
+                    hght += CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
+                    if (CSS_NUMERIC(root, height))
+                        hght = CSSPX(root, height) + CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
                     root->layout.h = hght;
-                    *height += hght + root->style.margintop + root->style.marginbottom;
-                    *width += root->layout.w + root->style.marginleft + root->style.marginright;
+                    *height += hght + CSSPX(root, margintop) + CSSPX(root, marginbottom);
+                    *width += root->layout.w + CSSPX(root, marginleft) + CSSPX(root, marginright);
                 }
             }
 
@@ -286,33 +345,33 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
             // }
             // else if (root->style.displayOuter == DISPLAY_OUTER_INLINE)
             // {
-            //     // if (root->style.width)
-            //     //     root->layout.w = root->style.width + root->style.paddingright + root->style.paddingleft;
+            //     // if (CSSPX(root, width))
+            //     //     root->layout.w = CSSPX(root, width) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
             //     // else
-            //     //     root->layout.w = root->parent->layout.w - root->parent->style.paddingright - root->parent->style.paddingleft + root->style.paddingright + root->style.paddingleft;
+            //     //     root->layout.w = root->parent->layout.w - CSSPX(root->parent, paddingright) - CSSPX(root->parent, paddingleft) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
             //     // }
 
-            //     root->layout.x = x + root->style.marginleft;
-            //     root->layout.y = y + root->style.margintop;
+            //     root->layout.x = x + CSSPX(root, marginleft);
+            //     root->layout.y = y + CSSPX(root, margintop);
             //     if (root->parent->style.alignItems == 2)
             //     {
             //         root->layout.x = x + root->parent->layout.w / 2 - root->layout.w / 2;
             //     }
 
-            //     double wdth = root->style.paddingleft + root->style.paddingright, hght = root->style.paddingtop + root->style.paddingbottom;
+            //     double wdth = CSSPX(root, paddingleft) + CSSPX(root, paddingright), hght = CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
             //     if (root->child)
-            //         layout(root->child, root->layout.x + root->style.paddingleft, root->layout.y + root->style.paddingtop, &wdth, &hght);
+            //         layout(root->child, root->layout.x + CSSPX(root, paddingleft), root->layout.y + CSSPX(root, paddingtop), &wdth, &hght);
 
-            //     // hght += root->style.paddingtop + root->style.paddingbottom;
-            //     if (root->style.height)
-            //         hght = root->style.height + root->style.paddingtop + root->style.paddingbottom;
+            //     // hght += CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
+            //     if (CSSPX(root, height))
+            //         hght = CSSPX(root, height) + CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
             //     root->layout.h = hght;
 
-            //     if (root->style.width)
-            //         wdth = root->style.width + root->style.paddingleft + root->style.paddingright;
+            //     if (CSSPX(root, width))
+            //         wdth = CSSPX(root, width) + CSSPX(root, paddingleft) + CSSPX(root, paddingright);
             //     root->layout.w = wdth;
-            //     *height += hght + root->style.margintop + root->style.marginbottom;
-            //     *width += root->layout.w + root->style.marginleft + root->style.marginright;
+            //     *height += hght + CSSPX(root, margintop) + CSSPX(root, marginbottom);
+            //     *width += root->layout.w + CSSPX(root, marginleft) + CSSPX(root, marginright);
             // }
         }
         else
@@ -326,17 +385,17 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
                 layout(root->child, root->layout.x, root->layout.y, &wdth, &hght);
 
             root->layout.h = hght;
-            *height += hght + root->style.margintop + root->style.marginbottom;
-            *width += root->layout.w + root->style.marginleft + root->style.marginright;
+            *height += hght + CSSPX(root, margintop) + CSSPX(root, marginbottom);
+            *width += root->layout.w + CSSPX(root, marginleft) + CSSPX(root, marginright);
         }
     }
 
-    if (root->style.maxWidth && root->layout.w > root->style.maxWidth)
-        root->layout.w = root->style.maxWidth;
+    if (CSS_NUMERIC(root, maxWidth) && root->layout.w > CSSPX(root, maxWidth))
+        root->layout.w = CSSPX(root, maxWidth);
     SDL_Rect r = {root->layout.x, root->layout.y, root->layout.w, root->layout.h};
     root->layout.r = r;
 
-    // *height += root->layout.h + root->style.margintop + root->style.marginbottom;
+    // *height += root->layout.h + CSSPX(root, margintop) + CSSPX(root, marginbottom);
 
     if (root->layout.y + root->layout.h > currentTab->MAXHEIGHT)
         currentTab->MAXHEIGHT = root->layout.y + root->layout.h;
@@ -348,7 +407,7 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
             TagNode *node = root->parent->child;
             while (node)
             {
-                if (!node->style.height)
+                if (!CSS_SPECIFIED(node, height))
                 {
                     node->layout.h = *height;
                     node->layout.r.h = *height;
@@ -361,27 +420,27 @@ void layout(TagNode *root, double x, double y, double *width, double *height)
         {
             if (root->parent->style.flexDirection == 0)
             {
-                layout(root->next, r.x + r.w + root->parent->style.gap + root->style.paddingright + root->style.marginright, y, width, height);
+                layout(root->next, r.x + r.w + CSSPX(root->parent, gap) + CSSPX(root, paddingright) + CSSPX(root, marginright), y, width, height);
             }
             else if (root->parent->style.flexDirection == 1)
             {
-                layout(root->next, x, r.y + r.h + root->parent->style.gap + root->style.paddingbottom + root->style.marginbottom, width, height);
+                layout(root->next, x, r.y + r.h + CSSPX(root->parent, gap) + CSSPX(root, paddingbottom) + CSSPX(root, marginbottom), width, height);
             }
         }
         if (root->parent->style.displayInner == DISPLAY_INNER_FLOW)
         {
             if (root->style.displayOuter == DISPLAY_OUTER_BLOCK)
             {
-                layout(root->next, r.x - root->style.marginleft, r.y + r.h + root->style.marginbottom, width, height);
+                layout(root->next, r.x - CSSPX(root, marginleft), r.y + r.h + CSSPX(root, marginbottom), width, height);
             }
             else if (root->style.displayOuter == DISPLAY_OUTER_INLINE || root->isText)
             {
                 if (root->next && root->next->style.displayOuter == DISPLAY_OUTER_BLOCK)
                 {
-                    layout(root->next, x, r.y + r.h + root->style.marginbottom, width, height);
+                    layout(root->next, x, r.y + r.h + CSSPX(root, marginbottom), width, height);
                 }
                 else
-                    layout(root->next, r.x + r.w + root->style.marginright, r.y - root->style.margintop, width, height);
+                    layout(root->next, r.x + r.w + CSSPX(root, marginright), r.y - CSSPX(root, margintop), width, height);
             }
         }
         // else
@@ -658,7 +717,7 @@ LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent, int *hasParentCh
         return NULL;
 }
 
-void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent)
+void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent, int onlyOne)
 {
     if (!root)
         return;
@@ -671,47 +730,47 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
     {
         if (node->type != 2 && node->tag)
         {
-            node->layout.x = offX + node->tag->style.marginleft;
-            node->layout.y = offY + node->tag->style.margintop;
+            node->layout.x = offX + CSSPX(node->tag, marginleft);
+            node->layout.y = offY + CSSPX(node->tag, margintop);
 
             double width = 0, height = 0;
 
             int ownFit = node->tag->style.fitContent;
 
-            if (node->tag->style.width && !ownFit)
+            if (CSS_NUMERIC(node->tag, width) && !ownFit)
             {
-                node->layout.w = node->tag->style.paddingleft + node->tag->style.width + node->tag->style.paddingright;
-                BFCLayout(node->child, node->layout.x, node->layout.y, &width, &height, 0);
+                node->layout.w = CSSPX(node->tag, paddingleft) + CSSPX(node->tag, width) + CSSPX(node->tag, paddingright);
+                BFCLayout(node->child, node->layout.x + CSSPX(node->tag, paddingleft), node->layout.y + CSSPX(node->tag, paddingtop), &width, &height, 0, 0);
             }
             else if (fitContent || ownFit)
             {
-                BFCLayout(node->child, node->layout.x, node->layout.y, &width, &height, 1);
-                node->layout.w = node->tag->style.paddingleft + width + node->tag->style.paddingright;
+                BFCLayout(node->child, node->layout.x + CSSPX(node->tag, paddingleft), node->layout.y + CSSPX(node->tag, paddingtop), &width, &height, 1, 0);
+                node->layout.w = CSSPX(node->tag, paddingleft) + width + CSSPX(node->tag, paddingright);
             }
             else
             {
-                if (node->tag->style.width)
+                if (CSS_NUMERIC(node->tag, width))
                 {
-                    node->layout.w = node->tag->style.paddingleft + node->tag->style.width + node->tag->style.paddingright;
+                    node->layout.w = CSSPX(node->tag, paddingleft) + CSSPX(node->tag, width) + CSSPX(node->tag, paddingright);
                 }
                 else
                 {
                     if (node->parent)
                     {
-                        // node->layout.w = node->tag->style.paddingleft + node->parent->layout.w + node->tag->style.paddingright;
-                        double avail = node->parent->layout.w - node->parent->tag->style.paddingleft - node->parent->tag->style.paddingright - node->tag->style.marginleft - node->tag->style.marginright;
+                        // node->layout.w = CSSPX(node->tag, paddingleft) + node->parent->layout.w + CSSPX(node->tag, paddingright);
+                        double avail = node->parent->layout.w - CSSPX(node->parent->tag, paddingleft) - CSSPX(node->parent->tag, paddingright) - CSSPX(node->tag, marginleft) - CSSPX(node->tag, marginright);
                         node->layout.w = avail; // treat padding as inside w (border-box), consistent with the rest
                     }
                     else
                         node->layout.w = WINDOW_W;
                 }
 
-                BFCLayout(node->child, node->layout.x, node->layout.y, &width, &height, 0);
+                BFCLayout(node->child, node->layout.x + CSSPX(node->tag, paddingleft), node->layout.y + CSSPX(node->tag, paddingtop), &width, &height, 0, 0);
             }
 
-            node->layout.h = node->tag->style.paddingtop + height + node->tag->style.paddingbottom;
+            node->layout.h = CSSPX(node->tag, paddingtop) + height + CSSPX(node->tag, paddingbottom);
 
-            offY += node->tag->style.margintop + node->layout.h + node->tag->style.marginbottom;
+            offY += CSSPX(node->tag, margintop) + node->layout.h + CSSPX(node->tag, marginbottom);
 
             if (node->tag->name && !strcasecmp(node->tag->name, "br"))
             {
@@ -735,7 +794,7 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
             if (!fitContent)
             {
                 if (node->parent)
-                    node->layout.w = node->parent->layout.w;
+                    node->layout.w = node->parent->layout.w - CSSPX(node->parent->tag, paddingleft) - CSSPX(node->parent->tag, paddingright);
                 else
                     node->layout.w = WINDOW_W;
 
@@ -764,6 +823,11 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
         node->layout.r.y = node->layout.y;
         node->layout.r.w = node->layout.w;
         node->layout.r.h = node->layout.h;
+
+        if (onlyOne)
+        {
+            break;
+        }
         node = node->next;
     }
 
@@ -789,17 +853,17 @@ void IFCLayout(LayoutNode *root, LayoutNode *parent, double x, double y, double 
             {
                 TTF_Font *font;
 
-                if (node->tag->style.fontweight >= 500)
+                if (node->tag->style.fontweight.value >= 500)
                 {
-                    font = TTF_OpenFont("assets/Poppins/Poppins-Bold.ttf", node->tag->style.fontsize);
+                    font = TTF_OpenFont("assets/Poppins/Poppins-Bold.ttf", CSSPX(node->tag, fontsize));
                 }
-                else if (node->tag->style.fontweight >= 400)
+                else if (node->tag->style.fontweight.value >= 400)
                 {
-                    font = TTF_OpenFont("assets/Poppins/Poppins-Medium.ttf", node->tag->style.fontsize);
+                    font = TTF_OpenFont("assets/Poppins/Poppins-Medium.ttf", CSSPX(node->tag, fontsize));
                 }
                 else
                 {
-                    font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", node->tag->style.fontsize);
+                    font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", CSSPX(node->tag, fontsize));
                 }
 
                 node->tag->text = parseText(node->tag->content, font, node->tag->style.color);
@@ -921,39 +985,83 @@ void FlexLayout(LayoutNode *root, double x, double y, double *w, double *h)
     if (!root->parent)
         return;
 
-    LayoutNode *node = root;
-    int offX = x;
-    int offY = y;
+    int offX = x + CSSPX(root->tag, marginleft) + CSSPX(root->tag, paddingleft);
+    int offY = y + CSSPX(root->tag, margintop) + CSSPX(root->tag, paddingtop);
 
     int flexDirection = root->tag->style.flexDirection;
+    int flexWrap = root->tag->style.flexWrap;
 
-    int totalContent = 0;
+    root->layout.x = x + CSSPX(root->tag, marginleft);
+    root->layout.y = y + CSSPX(root->tag, margintop);
+    if (CSS_NUMERIC(root->tag, width))
+        root->layout.w = CSSPX(root->tag, width) + CSSPX(root->tag, paddingleft) + CSSPX(root->tag, paddingright);
+    else
+        root->layout.w = root->parent->layout.w - CSSPX(root->parent->tag, paddingleft) - CSSPX(root->parent->tag, paddingright) + CSSPX(root->tag, paddingleft) + CSSPX(root->tag, paddingright);
 
-    while (node)
+    if (!flexDirection || 1 /* Temporary */)
     {
-
-        double wdth, hght;
-        BFCLayout(node, offX, offY, &wdth, &hght, 0);
-
-        if (root->tag->style.flexWrap)
+        if (!flexWrap || 1 /* Temporary */)
         {
-            if (flexDirection)
+
+            LayoutNode *node = root->child;
+
+            double totalWidth = 0.0;
+            while (node)
             {
-                totalContent += node->tag->style.margintop + node->tag->style.marginbottom;
-                if (node->tag->style.width)
+
+                if (CSS_NUMERIC(node->tag, width))
                 {
-                    totalContent += node->tag->style.width;
+                    node->layout.w = CSSPX(node->tag, width) + CSSPX(node->tag, paddingleft) + CSSPX(node->tag, paddingright) + CSSPX(node->tag, marginleft) + CSSPX(node->tag, marginright);
                 }
                 else
                 {
+                    double wdth, hght;
+                    BFCLayout(node, node->layout.x, node->layout.y, &wdth, &hght, 1, 1);
+                    // node->layout.w = root->layout.w - CSSPX(root->tag, paddingleft) - CSSPX(root->tag, paddingright) - CSSPX(node->tag, marginleft) - CSSPX(node->tag, marginright);
+                    totalWidth += node->layout.w + CSSPX(node->tag, marginleft) + CSSPX(node->tag, marginright);
+                }
+
+                if (node->next)
+                {
+                    totalWidth += CSSPX(root->tag, gap);
+                }
+                node = node->next;
+            }
+
+            double availWidth = root->layout.w - CSSPX(root->tag, paddingleft) - CSSPX(root->tag, paddingright);
+
+            if (totalWidth > availWidth)
+            {
+                double scale = availWidth / totalWidth;
+
+                node = root->child;
+                while (node)
+                {
+                    node->tag->style.width.value *= scale;
+                    node->tag->style.width.unit = CSS_PX;
+                    node = node->next;
                 }
             }
-            else
+
+            node = root->child;
+
+            while (node)
             {
+                double wdth, hght;
+                BFCLayout(node, node->layout.x + offX + CSSPX(node->tag, marginleft), node->layout.y + offY + CSSPX(node->tag, margintop), &wdth, &hght, 0, 1);
+
+                offX += node->tag->style.width.value + CSSPX(node->tag, marginleft) + CSSPX(node->tag, marginright);
+                if (node->next)
+                    offX += CSSPX(root->tag, gap);
+                node = node->next;
             }
         }
-
-        node = node->next;
+        else
+        {
+        }
+    }
+    else
+    {
     }
 }
 
@@ -1005,10 +1113,10 @@ void flexLayout(TagNode *root, double x, double y, int *width, int *height)
     if (root->parent->style.flexDirection == 0)
     { // Row
 
-        root->layout.x = x + root->style.marginleft;
-        root->layout.y = y + root->style.margintop;
+        root->layout.x = x + CSSPX(root, marginleft);
+        root->layout.y = y + CSSPX(root, margintop);
 
-        int availWidth = root->parent->layout.w - root->parent->style.paddingleft - root->parent->style.paddingright;
+        int availWidth = root->parent->layout.w - CSSPX(root->parent, paddingleft) - CSSPX(root->parent, paddingright);
         int count = 0;
         int i = 0;
         TagNode *node = root->parent->child;
@@ -1016,65 +1124,65 @@ void flexLayout(TagNode *root, double x, double y, int *width, int *height)
         {
             if (node == root)
                 i = count;
-            if (node->style.width)
+            if (CSS_NUMERIC(node, width))
             {
-                availWidth -= node->style.width;
+                availWidth -= CSSPX(node, width);
             }
             else
                 count++;
-            availWidth -= node->parent->style.gap;
-            availWidth -= node->style.paddingright + node->style.paddingleft + node->style.marginleft + node->style.marginright;
+            availWidth -= CSSPX(node->parent, gap);
+            availWidth -= CSSPX(node, paddingright) + CSSPX(node, paddingleft) + CSSPX(node, marginleft) + CSSPX(node, marginright);
             node = node->next;
         }
-        if (root->style.width)
-            root->layout.w = root->style.width + root->style.paddingright + root->style.paddingleft;
+        if (CSS_NUMERIC(root, width))
+            root->layout.w = CSSPX(root, width) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
         else
-            root->layout.w = (availWidth) / count + root->style.paddingright + root->style.paddingleft;
+            root->layout.w = (availWidth) / count + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
 
-        double wdth = 0, hght = root->style.paddingtop + root->style.paddingbottom;
+        double wdth = 0, hght = CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
         if (root->child)
-            layout(root->child, root->layout.x + root->style.paddingleft, root->layout.y + root->style.paddingtop, &wdth, &hght);
-        hght += root->style.paddingtop + root->style.paddingbottom;
-        if (root->style.height)
-            hght = root->style.height + root->style.paddingtop + root->style.paddingbottom;
+            layout(root->child, root->layout.x + CSSPX(root, paddingleft), root->layout.y + CSSPX(root, paddingtop), &wdth, &hght);
+        hght += CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
+        if (CSS_NUMERIC(root, height))
+            hght = CSSPX(root, height) + CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
         root->layout.h = hght;
 
-        double h = hght + root->style.margintop + root->style.marginbottom;
+        double h = hght + CSSPX(root, margintop) + CSSPX(root, marginbottom);
         if (h > *height)
             *height = h;
-        *width += root->layout.w + root->style.marginleft + root->style.marginright;
+        *width += root->layout.w + CSSPX(root, marginleft) + CSSPX(root, marginright);
     }
     else
     { // Column
         //     if (root->style.display == BLOCK || root->style.display == FLEX || root->style.display == GRID)
         //     {
-        if (root->style.width)
-            root->layout.w = root->style.width + root->style.paddingright + root->style.paddingleft;
+        if (CSS_NUMERIC(root, width))
+            root->layout.w = CSSPX(root, width) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
         else
-            root->layout.w = root->parent->layout.w - root->parent->style.paddingright - root->parent->style.paddingleft + root->style.paddingright + root->style.paddingleft;
+            root->layout.w = root->parent->layout.w - CSSPX(root->parent, paddingright) - CSSPX(root->parent, paddingleft) + CSSPX(root, paddingright) + CSSPX(root, paddingleft);
         // }
 
-        root->layout.x = x + root->style.marginleft;
+        root->layout.x = x + CSSPX(root, marginleft);
         if (root->parent->style.alignItems == 2)
         {
             root->layout.x = x + root->parent->layout.w / 2 - root->layout.w / 2;
         }
-        root->layout.y = y + root->style.margintop;
+        root->layout.y = y + CSSPX(root, margintop);
 
-        double wdth = 0, hght = root->style.paddingtop + root->style.paddingbottom;
+        double wdth = 0, hght = CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
         if (root->child)
-            layout(root->child, root->layout.x + root->style.paddingleft, root->layout.y + root->style.paddingtop, &wdth, &hght);
+            layout(root->child, root->layout.x + CSSPX(root, paddingleft), root->layout.y + CSSPX(root, paddingtop), &wdth, &hght);
 
         if (!strcasecmp(root->name, "br"))
         {
             hght += 20;
         }
-        hght += root->style.paddingtop + root->style.paddingbottom;
-        if (root->style.height)
-            hght = root->style.height + root->style.paddingtop + root->style.paddingbottom;
+        hght += CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
+        if (CSS_NUMERIC(root, height))
+            hght = CSSPX(root, height) + CSSPX(root, paddingtop) + CSSPX(root, paddingbottom);
         root->layout.h = hght;
-        *height += hght + root->style.margintop + root->style.marginbottom;
-        *width += root->layout.w + root->style.marginleft + root->style.marginright;
+        *height += hght + CSSPX(root, margintop) + CSSPX(root, marginbottom);
+        *width += root->layout.w + CSSPX(root, marginleft) + CSSPX(root, marginright);
     }
 }
 
@@ -1229,23 +1337,23 @@ void renderTag(TagNode *tag, Tab *tab)
 
             SDL_SetRenderDrawColor(renderer, 100, 100, 100, 100);
 
-            if (ptr->style.border)
+            if (CSSPX(ptr, border))
             {
                 SDL_RenderDrawRect(renderer, &r);
             }
-            if (ptr->style.bordertop)
+            if (CSSPX(ptr, bordertop))
             {
                 SDL_RenderDrawLine(renderer, r.x, r.y, r.x + r.w, r.y);
             }
-            if (ptr->style.borderright)
+            if (CSSPX(ptr, borderright))
             {
                 SDL_RenderDrawLine(renderer, r.x + r.w - 1, r.y, r.x + r.w - 1, r.y + r.h);
             }
-            if (ptr->style.borderbottom)
+            if (CSSPX(ptr, borderbottom))
             {
                 SDL_RenderDrawLine(renderer, r.x, r.y + r.h, r.x + r.w, r.y + r.h);
             }
-            if (ptr->style.borderleft)
+            if (CSSPX(ptr, borderleft))
             {
                 SDL_RenderDrawLine(renderer, r.x, r.y, r.x, r.y + r.h);
             }
@@ -1265,8 +1373,8 @@ void renderTag(TagNode *tag, Tab *tab)
                 if (x + node->width >= ptr->layout.w)
                 {
                     x = 0;
-                    if (ptr->style.lineheight)
-                        y += ptr->style.lineheight;
+                    if (CSS_SPECIFIED(ptr, lineheight))
+                        y += CSSPX(ptr, lineheight);
                     else
                         y += ptr->text->height;
                 }
@@ -1277,8 +1385,8 @@ void renderTag(TagNode *tag, Tab *tab)
 
                 if (ptr->parent)
                 {
-                    r.x += ptr->parent->style.paddingleft;
-                    r.y += ptr->parent->style.paddingtop;
+                    r.x += CSSPX(ptr->parent, paddingleft);
+                    r.y += CSSPX(ptr->parent, paddingtop);
                 }
 
                 if (!node->t)
@@ -1397,23 +1505,23 @@ void renderLayout(LayoutNode *root, Tab *tab)
 
             SDL_SetRenderDrawColor(renderer, 100, 100, 100, 100);
 
-            if (ptr->tag->style.border)
+            if (CSSPX(ptr->tag, border))
             {
                 SDL_RenderDrawRect(renderer, &r);
             }
-            if (ptr->tag->style.bordertop)
+            if (CSSPX(ptr->tag, bordertop))
             {
                 SDL_RenderDrawLine(renderer, r.x, r.y, r.x + r.w, r.y);
             }
-            if (ptr->tag->style.borderright)
+            if (CSSPX(ptr->tag, borderright))
             {
                 SDL_RenderDrawLine(renderer, r.x + r.w - 1, r.y, r.x + r.w - 1, r.y + r.h);
             }
-            if (ptr->tag->style.borderbottom)
+            if (CSSPX(ptr->tag, borderbottom))
             {
                 SDL_RenderDrawLine(renderer, r.x, r.y + r.h, r.x + r.w, r.y + r.h);
             }
-            if (ptr->tag->style.borderleft)
+            if (CSSPX(ptr->tag, borderleft))
             {
                 SDL_RenderDrawLine(renderer, r.x, r.y, r.x, r.y + r.h);
             }

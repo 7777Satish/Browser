@@ -23,39 +23,97 @@ typedef enum {
     DISPLAY_INNER_RUBY
 } DisplayInner;
 
+typedef enum {
+    CSS_AUTO,
+    CSS_PX,
+    CSS_PERCENT,
+    CSS_VW,
+    CSS_VH,
+    CSS_EM,
+    CSS_REM,
+    CSS_PT,
+    CSS_FIT_CONTENT,
+    CSS_MIN_CONTENT,
+    CSS_MAX_CONTENT
+} CSSUnit;
+
+typedef struct CSSLength{
+    double value;
+    CSSUnit unit;
+} CSSLength;
+
+static inline CSSLength makeCSSLength(double value, CSSUnit unit)
+{
+    return (CSSLength){value, unit};
+}
+
+static inline int cssLengthIsAuto(CSSLength length)
+{
+    return length.unit == CSS_AUTO;
+}
+
+static inline double cssLengthToPixels(CSSLength length, double percentageBasis,
+                                       double viewportWidth, double viewportHeight,
+                                       double fontSize, double rootFontSize)
+{
+    switch (length.unit)
+    {
+    case CSS_PX:
+        return length.value;
+    case CSS_PERCENT:
+        return percentageBasis * length.value / 100.0;
+    case CSS_VW:
+        return viewportWidth * length.value / 100.0;
+    case CSS_VH:
+        return viewportHeight * length.value / 100.0;
+    case CSS_EM:
+        return fontSize * length.value;
+    case CSS_REM:
+        return rootFontSize * length.value;
+    case CSS_PT:
+        return length.value * 96.0 / 72.0;
+    case CSS_AUTO:
+    case CSS_FIT_CONTENT:
+    case CSS_MIN_CONTENT:
+    case CSS_MAX_CONTENT:
+        return 0;
+    }
+    return 0;
+}
+
 typedef struct Styles
 {
     SDL_Color background;
     SDL_Color color;
-    int margin;
-    int marginleft;
-    int marginright;
-    int margintop;
-    int marginbottom;
-    int padding;
-    int paddingleft;
-    int paddingright;
-    int paddingtop;
-    int paddingbottom;
-    int width;
-    int height;
-    int maxWidth;
-    int maxHeight;
+    CSSLength margin;
+    CSSLength marginleft;
+    CSSLength marginright;
+    CSSLength margintop;
+    CSSLength marginbottom;
+    CSSLength padding;
+    CSSLength paddingleft;
+    CSSLength paddingright;
+    CSSLength paddingtop;
+    CSSLength paddingbottom;
+    CSSLength width;
+    CSSLength height;
+    CSSLength maxWidth;
+    CSSLength maxHeight;
     int fitContent;
-    int fontsize;
-    int fontweight;
-    int lineheight;
-    int textalign;
-    int borderRadius;
-    int border;
-    int bordertop;
-    int borderbottom;
-    int borderleft;
-    int borderright;
+    CSSLength fontsize;
+    CSSLength fontweight;
+    CSSLength lineheight;
+    CSSLength textalign;
+    CSSLength borderRadius;
+    CSSLength border;
+    CSSLength bordertop;
+    CSSLength borderbottom;
+    CSSLength borderleft;
+    CSSLength borderright;
     int zindex;
     DisplayOuter displayOuter;
     DisplayInner displayInner;
-    int gap;
+    CSSLength gap;
     int flexDirection;
     int flexWrap;
     int alignItems;
