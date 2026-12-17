@@ -96,7 +96,6 @@ void createDOM(char *file_content, Tab **tab)
             if (i + 8 < length && cc == '<' && file_content[i + 1] == '/' && file_content[i + 2] == 's' && file_content[i + 3] == 'c' && file_content[i + 4] == 'r' && file_content[i + 5] == 'i' && file_content[i + 6] == 'p' && file_content[i + 7] == 't' && file_content[i + 8] == '>')
             {
                 isScript = 0;
-                i += 8;
                 continue;
             }
             i++;
@@ -424,16 +423,25 @@ void createDOM(char *file_content, Tab **tab)
                         return;
                     }
 
-                    char *value = getFromHashmap(temp->attributes, "href");
-                    // if (value)
-                    //     printf("%s\n\n", value);
+                    char *href = getFromHashmap(temp->attributes, "href");
+                    char *url = href ? resolveURL((*tab)->src, href) : NULL;
+                    char *res = url ? fetchUrlSync(url) : NULL;
 
                     TagNode *textNode = calloc(1, sizeof(TagNode));
-                    char *res = fetchUrlSync(value);
+
+                    if (!textNode)
+                    {
+                        fprintf(stderr, "createDOM: failed to allocate textNode");
+                        freeLISTItems(LIST);
+                        freeDOM(list);
+                        SDL_free(temp->content);
+                        free(temp);
+                        free(node);
+                        return;
+                    }
+
                     textNode->content = res;
 
-                    if (res)
-                        printf("value: %s\nCSS File Content:%.*s\n", value, 200, res);
                     temp->child = textNode;
                     node->node = temp;
                     node->next = (*tab)->stylenodes;
@@ -448,7 +456,7 @@ void createDOM(char *file_content, Tab **tab)
             {
                 SDL_Surface *s = NULL;
                 if (currentParent->child)
-                    s = TTF_RenderText_Blended(poppins_regular, currentParent->child->content, (SDL_Color){255, 255, 255, 255});
+                    s = TTF_RenderUTF8_Blended(poppins_regular, currentParent->child->content, (SDL_Color){255, 255, 255, 255});
 
                 if (!s)
                 {
@@ -542,7 +550,7 @@ void createDOM(char *file_content, Tab **tab)
     else
         (*tab)->MAXHEIGHT = 0;
     // printf("\n\n");
-    printLayoutTree((*tab)->LAYOUT, 0);
+    // printLayoutTree((*tab)->LAYOUT, 0);
 }
 
 void freeDOM(TagNode *DOM)

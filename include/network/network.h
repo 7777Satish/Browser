@@ -12,6 +12,7 @@
 #include "renderer.h"
 
 void networkInit();
+char *resolveURL(const char *base, const char *href);
 char *fetchURL(char *url);
 char *fetchUrlSync(char* url);
 void *fetchUrlAsync(void *arg);

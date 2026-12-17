@@ -133,7 +133,7 @@ CSSBlockNode *parseFromStyle(const char *source)
                 {
                     skip = 0;
                     newLine = 1;
-                    lineTail->length = i - currentStart;
+                    lineTail->length = i - currentStart - 1;
                 }
             }
 
@@ -733,6 +733,17 @@ void parseStyle(TagNode *tag)
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         tag->style.displayOuter = DISPLAY_OUTER_NONE;
     }
+    else if (tag->name && strcasecmp(tag->name, "style") == 0)
+    {
+        tag->style.displayInner = DISPLAY_INNER_FLOW;
+        tag->style.displayOuter = DISPLAY_OUTER_NONE;
+    }
+    else if (tag->name && strcasecmp(tag->name, "script") == 0)
+    {
+        tag->style.displayInner = DISPLAY_INNER_FLOW;
+
+        tag->style.displayOuter = DISPLAY_OUTER_NONE;
+    }
     else if (tag->name && strcasecmp(tag->name, "a") == 0)
     {
         tag->style.color = (SDL_Color){50, 50, 255, 255};
@@ -929,14 +940,10 @@ void parseRGBA(char *str, int start, int end, int *r, int *g, int *b, int *a)
 void parseHex(char *str, int start, int end, int *r, int *g, int *b, int *a)
 {
 
-    if (end - start != 4 && end - start != 8)
-        *a = 255;
-
     if (end - start == 3 || end - start == 4)
     {
         int red = letterToIntColor(str[start]);
         *r = (red + 0.0) / 15 * 255;
-
         int green = letterToIntColor(str[start + 1]);
         *g = (green + 0.0) / 15 * 255;
 
@@ -1002,6 +1009,7 @@ void parseColor(char *str, int start, int end, int *r, int *g, int *b, int *a)
 
 int letterToIntColor(char v)
 {
+    v = SDL_tolower(v);
     int o = 0;
     if (v >= '0' && v <= '9')
     {

@@ -54,11 +54,8 @@ typedef struct LayoutNode{
 
 LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent, int *hasParentChanged);
 void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent, int onlyOne);
-void layout(TagNode *root, double x, double y, double *width, double *height);
 void printLayoutTree(LayoutNode* root, int off);
 Text *parseText(char *content, TTF_Font *font, SDL_Color fg);
-void renderDOM(Tab *tab);
-void renderTag(TagNode *tag, Tab *tab);
 void renderLayout(LayoutNode *root, Tab *tab);
 
 #endif

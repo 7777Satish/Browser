@@ -475,7 +475,7 @@ void initRenderer()
     logoTexture = SDL_CreateTextureFromSurface(renderer, logoSurface);
 
     SDL_Color color = {140, 140, 140};
-    SDL_Surface *searchSurface = TTF_RenderText_Blended(poppins_regular, searchBar.defaultText, color);
+    SDL_Surface *searchSurface = TTF_RenderUTF8_Blended(poppins_regular, searchBar.defaultText, color);
     searchBar.t1 = SDL_CreateTextureFromSurface(renderer, searchSurface);
     searchBar.dtw = searchSurface->w;
     searchBar.dth = searchSurface->h;
@@ -536,43 +536,43 @@ void initImageElms(ImageElms *elms)
 
 void initTextElms(ImageElms *elms, TTF_Font *font, SDL_Color fg)
 {
-    SDL_Surface *s1 = TTF_RenderText_Blended(font, elms->src1, fg);
+    SDL_Surface *s1 = TTF_RenderUTF8_Blended(font, elms->src1, fg);
     elms->t1 = SDL_CreateTextureFromSurface(renderer, s1);
     SDL_FreeSurface(s1);
 
-    SDL_Surface *s2 = TTF_RenderText_Blended(font, elms->src2, fg);
+    SDL_Surface *s2 = TTF_RenderUTF8_Blended(font, elms->src2, fg);
     elms->t2 = SDL_CreateTextureFromSurface(renderer, s2);
     SDL_FreeSurface(s2);
 
-    SDL_Surface *s3 = TTF_RenderText_Blended(font, elms->src3, fg);
+    SDL_Surface *s3 = TTF_RenderUTF8_Blended(font, elms->src3, fg);
     elms->t3 = SDL_CreateTextureFromSurface(renderer, s3);
     SDL_FreeSurface(s3);
 
-    SDL_Surface *s4 = TTF_RenderText_Blended(font, elms->src4, fg);
+    SDL_Surface *s4 = TTF_RenderUTF8_Blended(font, elms->src4, fg);
     elms->t4 = SDL_CreateTextureFromSurface(renderer, s4);
     SDL_FreeSurface(s4);
 
-    SDL_Surface *s5 = TTF_RenderText_Blended(font, elms->src5, fg);
+    SDL_Surface *s5 = TTF_RenderUTF8_Blended(font, elms->src5, fg);
     elms->t5 = SDL_CreateTextureFromSurface(renderer, s5);
     SDL_FreeSurface(s5);
 
-    SDL_Surface *s6 = TTF_RenderText_Blended(font, elms->src6, fg);
+    SDL_Surface *s6 = TTF_RenderUTF8_Blended(font, elms->src6, fg);
     elms->t6 = SDL_CreateTextureFromSurface(renderer, s6);
     SDL_FreeSurface(s6);
 
-    SDL_Surface *s7 = TTF_RenderText_Blended(font, elms->src7, fg);
+    SDL_Surface *s7 = TTF_RenderUTF8_Blended(font, elms->src7, fg);
     elms->t7 = SDL_CreateTextureFromSurface(renderer, s7);
     SDL_FreeSurface(s7);
 
-    SDL_Surface *s8 = TTF_RenderText_Blended(font, elms->src8, fg);
+    SDL_Surface *s8 = TTF_RenderUTF8_Blended(font, elms->src8, fg);
     elms->t8 = SDL_CreateTextureFromSurface(renderer, s8);
     SDL_FreeSurface(s8);
 
-    SDL_Surface *s9 = TTF_RenderText_Blended(font, elms->src9, fg);
+    SDL_Surface *s9 = TTF_RenderUTF8_Blended(font, elms->src9, fg);
     elms->t9 = SDL_CreateTextureFromSurface(renderer, s9);
     SDL_FreeSurface(s9);
 
-    SDL_Surface *s10 = TTF_RenderText_Blended(font, elms->src10, fg);
+    SDL_Surface *s10 = TTF_RenderUTF8_Blended(font, elms->src10, fg);
     elms->t10 = SDL_CreateTextureFromSurface(renderer, s10);
     SDL_FreeSurface(s10);
 }
@@ -894,7 +894,7 @@ void renderSearchSuggestion()
 
     if (filtered[0])
     {
-        SDL_Surface *s = TTF_RenderText_Blended(poppins_regular, filtered[0], tab_fg);
+        SDL_Surface *s = TTF_RenderUTF8_Blended(poppins_regular, filtered[0], tab_fg);
         searchSuggestions.t1 = SDL_CreateTextureFromSurface(renderer, s);
         searchSuggestions.r1 = 0;
         strcpy(searchSuggestions.src1, filtered[0]);
@@ -911,7 +911,7 @@ void renderSearchSuggestion()
 
     if (filtered[1])
     {
-        SDL_Surface *s = TTF_RenderText_Blended(poppins_regular, filtered[1], tab_fg);
+        SDL_Surface *s = TTF_RenderUTF8_Blended(poppins_regular, filtered[1], tab_fg);
         searchSuggestions.t2 = SDL_CreateTextureFromSurface(renderer, s);
         searchSuggestions.r2 = 1;
         strcpy(searchSuggestions.src2, filtered[1]);
@@ -927,7 +927,7 @@ void renderSearchSuggestion()
 
     if (filtered[2])
     {
-        SDL_Surface *s = TTF_RenderText_Blended(poppins_regular, filtered[2], tab_fg);
+        SDL_Surface *s = TTF_RenderUTF8_Blended(poppins_regular, filtered[2], tab_fg);
         searchSuggestions.t3 = SDL_CreateTextureFromSurface(renderer, s);
         searchSuggestions.r3 = 1;
         strcpy(searchSuggestions.src3, filtered[2]);
@@ -943,7 +943,7 @@ void renderSearchSuggestion()
 
     if (filtered[3])
     {
-        SDL_Surface *s = TTF_RenderText_Blended(poppins_regular, filtered[3], tab_fg);
+        SDL_Surface *s = TTF_RenderUTF8_Blended(poppins_regular, filtered[3], tab_fg);
         searchSuggestions.t4 = SDL_CreateTextureFromSurface(renderer, s);
         searchSuggestions.r4 = 1;
         strcpy(searchSuggestions.src4, filtered[3]);
@@ -960,7 +960,7 @@ void renderSearchSuggestion()
 
     if (filtered[4])
     {
-        SDL_Surface *s = TTF_RenderText_Blended(poppins_regular, filtered[4], tab_fg);
+        SDL_Surface *s = TTF_RenderUTF8_Blended(poppins_regular, filtered[4], tab_fg);
         searchSuggestions.t5 = SDL_CreateTextureFromSurface(renderer, s);
         searchSuggestions.r5 = 1;
         strcpy(searchSuggestions.src5, filtered[4]);
@@ -977,7 +977,7 @@ void renderSearchSuggestion()
 
     if (filtered[5])
     {
-        SDL_Surface *s = TTF_RenderText_Blended(poppins_regular, filtered[5], tab_fg);
+        SDL_Surface *s = TTF_RenderUTF8_Blended(poppins_regular, filtered[5], tab_fg);
         searchSuggestions.t6 = SDL_CreateTextureFromSurface(renderer, s);
         searchSuggestions.r6 = 1;
         strcpy(searchSuggestions.src6, filtered[5]);

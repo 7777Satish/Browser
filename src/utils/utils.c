@@ -39,7 +39,7 @@ void addTab(char title[], char *logoSrc)
     tab->state = TAB_UNINITIALIZED;
     tab->r1 = 0;
     tab->r2 = 0;
-    SDL_Surface *s1 = TTF_RenderText_Blended(poppins_bold, title, tab_fg);
+    SDL_Surface *s1 = TTF_RenderUTF8_Blended(poppins_bold, title, tab_fg);
     if (s1 == NULL)
     {
         fprintf(stderr, "addTab: failed to render title: %s\n", SDL_GetError());

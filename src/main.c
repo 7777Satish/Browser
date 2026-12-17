@@ -71,7 +71,7 @@ int main()
                         scroll = -scroll;
                     }
 
-                    currentTab->scrollY -= scroll * 40;
+                    currentTab->scrollY -= scroll * 80;
                     if (currentTab->scrollY < 0)
                         currentTab->scrollY = 0;
                 }
@@ -87,7 +87,7 @@ int main()
                     char *txt = realloc(searchBar.text, len + len2 + 1);
                     searchBar.text = txt;
                     strcat(searchBar.text, event.text.text);
-                    SDL_Surface *s1 = TTF_RenderText_Blended(poppins_regular, searchBar.text, (SDL_Color){205, 205, 205, 255});
+                    SDL_Surface *s1 = TTF_RenderUTF8_Blended(poppins_regular, searchBar.text, (SDL_Color){205, 205, 205, 255});
                     SDL_Texture *t1 = SDL_CreateTextureFromSurface(renderer, s1);
                     SDL_DestroyTexture(searchBar.t2);
                     searchBar.t2 = t1;
@@ -151,7 +151,7 @@ int main()
                             }
                             else
                             {
-                                SDL_Surface *s1 = TTF_RenderText_Blended(poppins_regular, searchBar.text, (SDL_Color){205, 205, 205, 255});
+                                SDL_Surface *s1 = TTF_RenderUTF8_Blended(poppins_regular, searchBar.text, (SDL_Color){205, 205, 205, 255});
                                 SDL_Texture *t1 = SDL_CreateTextureFromSurface(renderer, s1);
                                 SDL_DestroyTexture(searchBar.t2);
                                 searchBar.t2 = t1;
@@ -168,7 +168,7 @@ int main()
                     {
                         // TODO: Free Tab
                         currentTab->state = TAB_UNINITIALIZED;
-                        currentTab->src = searchBar.text;
+                        currentTab->src = SDL_strdup(searchBar.text);
                     }
                 }
 
@@ -311,7 +311,7 @@ int main()
                         {
                             currentTab = ptr;
                             double w = 0, h = 0;
-                            currentTab->MAXHEIGHT = 0;
+                            // currentTab->MAXHEIGHT = 0;
                             if (currentTab->state == TAB_READY)
                                 (currentTab->DOM, 0, 0, &w, &h);
                         }
@@ -364,19 +364,16 @@ int main()
                     if (currentTab->hoveredElement && !strcasecmp(currentTab->hoveredElement->tag->name, "a"))
                     {
 
-                        if (currentTab->hoveredElement->tag->attr_href){
-                            char* href  = currentTab->hoveredElement->tag->attr_href;
-                            
+                        if (currentTab->hoveredElement->tag->attr_href)
+                        {
+                            char *href = currentTab->hoveredElement->tag->attr_href;
+                            char *url = href ? resolveURL(currentTab->src, href) : NULL;
+
                             currentTab->state = TAB_UNINITIALIZED;
-                            if(href[0] == '/'){
-                                char* newSrc = malloc(strlen(currentTab->src) + strlen(href));
-                                strcat(newSrc, currentTab->src);
-                                strcat(newSrc, href);
-                                currentTab->src = newSrc;
-                            } else
-                            currentTab->src = currentTab->hoveredElement->tag->attr_href;
+
+                            currentTab->src = url;
+
                             printf("%s\n", currentTab->src);
-                        
                         }
                     }
                 }
@@ -446,8 +443,10 @@ int main()
                 {
                     double w = 0, h = 0;
                     currentTab->MAXHEIGHT = 0;
-                    if (currentTab->state == TAB_READY)
-                        layout(currentTab->DOM, 0, 0, &w, &h);
+                    if (currentTab->state == TAB_READY){
+                        double wdth = 0, hgt = 0;
+                        BFCLayout(currentTab->LAYOUT, 0, 0, &wdth, &hgt, 0, 0);
+                    }
 
                     SDL_GetWindowSize(window, &WINDOW_W, &WINDOW_H);
                 }

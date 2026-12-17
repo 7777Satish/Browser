@@ -70,7 +70,24 @@ char *fetchSite(const char *url)
 
 
 
+char *resolveURL(const char *base, const char *href)
+{
+    if (strstr(href, "://"))
+        return strdup(href);
 
+    CURLU *u = curl_url();
+    char *out = NULL, *result = NULL;
+
+    if (u &&
+        curl_url_set(u, CURLUPART_URL, base, CURLU_GUESS_SCHEME) == CURLUE_OK &&
+        curl_url_set(u, CURLUPART_URL, href, 0) == CURLUE_OK &&
+        curl_url_get(u, CURLUPART_URL, &out, 0) == CURLUE_OK)
+        result = strdup(out);
+
+    curl_free(out);
+    curl_url_cleanup(u);
+    return result;
+}
 
 char *getCodeFromResponse(char *response)
 {
