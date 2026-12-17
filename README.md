@@ -1,5 +1,3 @@
-This README was generated using AI. Otherwise, no AI was used in the project.
-
 # Santra - A Web Browser Renderer
 
 A lightweight web browser implementation written in C, focusing on core HTML and CSS rendering capabilities.
@@ -68,3 +66,5 @@ make
 - Advanced layout models (Flexbox, Grid)
 - Better performance optimization
 - More comprehensive HTML element support
+
+This README was generated using AI. Otherwise, no AI was used in the project.
