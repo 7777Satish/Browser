@@ -66,4 +66,4 @@ config.status
 *.orig
 
 # Test Pages
-pages/
+# pages/
