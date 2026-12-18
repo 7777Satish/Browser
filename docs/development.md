@@ -1,5 +1,7 @@
 # Developing Santra
 
+For installation and keyboard shortcuts, see the [user guide](usage.md).
+
 ## Source tree
 
 | Path | Responsibility |
@@ -19,13 +21,24 @@ Make writes the `main` executable at the repository root and mirrors the source 
 
 ## From URL to frame
 
+```mermaid
+flowchart LR
+    Input["SDL input loop"] --> Tab["Selected tab"]
+    Tab --> Fetch["Loader thread fetches source"]
+    Fetch --> DOM["HTML tokenizer and DOM builder"]
+    DOM --> CSS["Stylesheet parsing and matching"]
+    CSS --> Layout["Block, inline, and flex layout"]
+    Layout --> Ready["Tab publishes ready state"]
+    Ready --> Draw["SDL renders the frame"]
+```
+
 1. The main thread handles input and selects a tab. When a tab needs a page, `startTabLoad` launches its loader thread.
 2. `fetchUrlSync` returns the page contents from a local file or libcurl. The HTML tokenizer emits text and tag tokens. The DOM builder consumes those tokens, parses attributes, and collects style elements and stylesheet links.
 3. The CSS parser scans the collected stylesheets, merges their rules, and applies them to the DOM. Declaration parsing fills each node’s `Styles`, including defaults, inherited text properties, and inline styles.
 4. The layout tree refers back to the DOM. Block, inline, and flex formatting compute box geometry and word positions. The layout tree can include anonymous boxes for inline runs.
 5. The loader publishes the tab’s ready state. The main thread paints the layout with SDL, uploads text textures when needed, and draws the browser controls around the page. The clipboard action serializes the DOM and collected stylesheets.
 
-HTTP and HTTPS inputs currently pass through the original scheme-stripping path before libcurl. The parser, selector matching, and layout routines implement the project’s existing subset of web behavior. Use the bundled pages to check changes to the rendering pipeline.
+The tab moves from `TAB_UNINITIALIZED` to `TAB_LOADING` when the loader starts. Once parsing and the first layout pass finish, the worker publishes `TAB_READY` through the atomic state field. The main thread can then use the page’s trees and upload SDL textures. When the selected tab changes size, the main thread can run block layout again on the existing layout tree.
 
 ## Resource ownership
 
@@ -35,15 +48,38 @@ HTTP and HTTPS inputs currently pass through the original scheme-stripping path 
 - **Layout and text.** The page tracks layout node allocations independently of the links used for traversal. Line placements borrow their words from the DOM. A reflow releases the previous placements and reuses the words. Each word owns its surface until the renderer uploads a texture, then owns that texture until the page is released.
 - **Shutdown.** The browser closes tabs before shutting down libcurl and SDL. Renderer-owned UI textures are released with the SDL renderer. Temporary page and stylesheet fetch buffers are released once their consumer has finished with them.
 
-## Checking changes
+## Where to make changes
 
-Build with `make` and open enough tabs to cycle through `pages/default0.html` to `pages/default5.html`. Resize the window, scroll the page, switch tabs, and navigate between local files. Use Ctrl+Shift+C to check the reconstructed HTML and stylesheet output.
+| Change | Start here |
+| --- | --- |
+| Keyboard shortcuts or pointer handling | [src/browser/events.c](../src/browser/events.c) |
+| Page replacement or loader state | [src/browser/tabs.c](../src/browser/tabs.c) |
+| Local file loading or URL resolution | [src/network/network.c](../src/network/network.c) |
+| Token boundaries or ignored HTML content | [src/HTML/tokenizer.c](../src/HTML/tokenizer.c) |
+| Element names, attributes, or stylesheet attachment | [src/HTML/tag.c](../src/HTML/tag.c) and [src/HTML/parser.c](../src/HTML/parser.c) |
+| Selector matching or supported declarations | [src/CSS/selectors.c](../src/CSS/selectors.c) and [src/CSS/declarations.c](../src/CSS/declarations.c) |
+| Box sizing, word wrapping, or flex placement | [src/HTML/layout.c](../src/HTML/layout.c), [src/HTML/inline_layout.c](../src/HTML/inline_layout.c), and [src/HTML/flex_layout.c](../src/HTML/flex_layout.c) |
+| Page paint or clipping | [src/renderer/layout.c](../src/renderer/layout.c) |
+| Clipboard output | [src/HTML/serialize.c](../src/HTML/serialize.c) |
 
-For a sanitizer build with GCC, use a different object directory so the regular build can still be used.
+## Verifying a change
+
+Use the [bundled examples](usage.md#open-a-page) for repeatable local checks.
+
+- **HTML or CSS.** Open `file://pages/default0.html` for linked CSS and `file://pages/default1.html` for embedded CSS. Check the affected element on screen and use Ctrl+Shift+C to inspect the parsed HTML and stylesheets.
+- **Layout or painting.** Use `default2.html` for nested flex layout and `default5.html` for mixed-size inline text. Resize the window and scroll, then check clipping and word placement.
+- **Tabs or networking.** Open multiple tabs, switch between them, and navigate to a new local file. During a slow load, press Enter repeatedly for the current address, then submit a different one. Check that the window stays responsive and the last address eventually opens.
+- **Resource ownership.** In the sanitizer build, load several pages, resize the window, close tabs, and exit normally so leak detection can run at shutdown.
+
+### Sanitizer build
+
+Use a separate object directory to keep sanitizer flags out of the regular build.
 
 ```sh
 make OBJ_DIR=build/sanitize TARGET=build/santra-sanitize \
     CFLAGS='-std=gnu11 -g -O1 -Wall -pthread -fsanitize=address,undefined -fno-omit-frame-pointer' \
     LDFLAGS='-fsanitize=address,undefined'
-./build/santra-sanitize
+ASAN_OPTIONS=detect_leaks=1 ./build/santra-sanitize
 ```
+
+To remove only this build, use `make clean OBJ_DIR=build/sanitize TARGET=build/santra-sanitize`. The default `make clean` removes the entire `build/` tree.
