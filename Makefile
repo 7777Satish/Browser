@@ -1,43 +1,32 @@
-# Compiler
 CC = gcc
+CPPFLAGS += -Iinclude
+CFLAGS ?= -g
+CFLAGS += -std=gnu11 -Wall -pthread
+LDLIBS += -lSDL2 -lSDL2_gfx -lSDL2_image -lSDL2_ttf -lm -lcurl -pthread
 
-# Compiler flags
-CFLAGS = -Wall -Iinclude -g
+SRC_DIR := src
+OBJ_DIR ?= build
+TARGET ?= main
 
-# Libraries
-LIBS = -lSDL2 -lSDL2_gfx -lSDL2_image -lSDL2_ttf -lSDL2_mixer -lm -lcurl
-
-# Directories
-SRC_DIR = src
-OBJ_DIR = build
-
-# Find all source files recursively
-SRCS := $(shell find $(SRC_DIR) -name "*.c")
-
-# Convert src/foo/bar.c -> build/foo/bar.o
+SRCS := $(sort $(shell find $(SRC_DIR) -name '*.c'))
 OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
+DEPS := $(OBJS:.o=.d)
 
-# Output executable
-TARGET = main
-
-# Default target
 all: $(TARGET)
 
-# Link
-$(TARGET): $(OBJS)
-	$(CC) $(OBJS) -o $@ $(LIBS)
+$(TARGET): $(OBJS) Makefile
+	$(CC) $(LDFLAGS) $(OBJS) $(LDLIBS) -o $@
 
-# Compile
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c Makefile
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
-# Run
 run: all
 	./$(TARGET)
 
-# Clean
 clean:
 	rm -rf $(OBJ_DIR) $(TARGET)
+
+-include $(DEPS)
 
 .PHONY: all run clean

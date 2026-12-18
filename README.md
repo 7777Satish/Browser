@@ -1,71 +1,42 @@
-# Santra - A Web Browser Renderer
+# Santra
 
-A lightweight web browser implementation written in C, focusing on core HTML and CSS rendering capabilities.
+Santra is a small browser written in C and SDL2. It loads local files and web pages, builds a document tree, applies a subset of CSS, and paints the resulting layout. It includes tabs, scrolling, and an address bar with bundled suggestions.
 
-## Overview
+![Santra window](screenshots/Screenshot%20from%202026-09-06%2018-23-33.png)
+![Santra demo](screenshots/santra.gif)
 
-Santra is an experimental browser engine that parses and renders a subset of HTML and CSS standards. The project explores the fundamentals of layout algorithms, styling systems, and graphical rendering in a minimal footprint.
+## Build and run
 
-## Screenshots
+Install GCC, GNU Make, and the development packages for SDL2, SDL2_gfx, SDL2_image, SDL2_ttf, and libcurl. On Debian-based systems, the package names are listed in the command below.
 
-![Santra Browser Rendering](screenshots/Screenshot%20from%202026-09-06%2018-23-33.png)
-![Santra Browser Rendering](screenshots/santra.gif)
-
-## Features
-
-- **HTML Parsing**: Builds a DOM tree structure from HTML markup
-- **CSS Styling**: Parses CSS rules and applies styles to DOM elements
-- **Layout Engine**: Calculates element positions and dimensions
-- **Text Rendering**: Renders text content with typography support
-- **Tab System**: Multi-tab interface for managing pages
-- **Mouse Interaction**: Supports scrolling and other mouse events
-- **Copy Parsed HTML**: Press `Ctrl+Shift+C` to copy reconstructed HTML with parsed stylesheets embedded in the head
-
-## Current Capabilities
-
-The engine successfully renders:
-- Basic HTML elements (text, containers)
-- CSS properties (colors, sizing, spacing, typography)
-- Layout flows (positioning, margins, padding)
-- Simple page compositions with styled content
-
-## Technical Stack
-
-- **Language**: C
-- **Graphics**: SDL2, SDL2_gfx, SDL2_image, SDL2_ttf
-- **Build System**: Make
-- **Architecture**: Modular component design (renderer, parser, layout engine)
-
-## Project Status
-
-🚧 **In Development** — Core rendering pipeline is functional, but the implementation covers only a subset of HTML/CSS standards. Many web features remain unimplemented.
-
-## Building
-
-```bash
-make
+```sh
+sudo apt install build-essential libsdl2-dev libsdl2-gfx-dev libsdl2-image-dev libsdl2-ttf-dev libcurl4-openssl-dev
 ```
 
-## Running
+Run these commands from the repository root so Santra can find its fonts, icons, and bundled pages.
 
-```bash
+```sh
+make
 ./main
 ```
 
-## Structure
+Use `make clean` to remove the executable and intermediate build files.
 
-- `src/` - Source files for renderer, HTML/CSS parsers, and utilities
-- `include/` - Header files with data structures and function declarations
-- `pages/` - Default HTML pages for testing
-- `assets/` - Fonts and visual resources
-- `build/` - Compiled object files and output
+## Controls
 
-## Future Work
+| Action | Control |
+| --- | --- |
+| Focus the address bar | Ctrl+E |
+| Load the address | Enter while the address bar is focused |
+| Leave the address bar | Esc |
+| Open or close a tab | Ctrl+T or Ctrl+W |
+| Select a tab by position | Ctrl+1 through Ctrl+8, or Ctrl+9 for the last tab |
+| Cycle through tabs | Ctrl+Tab or Ctrl+Shift+Tab |
+| Copy reconstructed HTML and collected stylesheets | Ctrl+Shift+C |
+| Scroll the tab strip or page | Mouse wheel over the corresponding area |
 
-- Expanded CSS property support
-- JavaScript execution
-- Advanced layout models (Flexbox, Grid)
-- Better performance optimization
-- More comprehensive HTML element support
+For a local page, enter an address such as `file://pages/default0.html`. New tabs cycle through the six examples in [pages](pages/).
 
-This README was generated using AI. Otherwise, no AI was used in the project.
+Santra implements a limited set of HTML and CSS, including basic text, box layout, and experimental flex layout. Script content is skipped. The [developer guide](docs/development.md) covers the source tree, page loading, and resource ownership.
+
+Santra is distributed under the [MIT license](LICENSE). The bundled fonts have their own license files under [assets](assets/).

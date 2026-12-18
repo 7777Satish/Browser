@@ -7,11 +7,6 @@
 #include <SDL2/SDL2_gfxPrimitives.h>
 #include <SDL2/SDL_image.h>
 #include <SDL2/SDL_ttf.h>
-#include <pthread.h>
-#include "utils/utils.h"
-#include "HTML/layout.h"
-#include "HTML/parser.h"
-#include "network/network.h"
 
 typedef struct ImageElms{
     char src1[30];
@@ -46,9 +41,6 @@ typedef struct ImageElms{
     int r10;
 } ImageElms;
 
-typedef struct TagNode TagNode;
-typedef struct CSSBlockNode CSSBlockNode;
-
 typedef struct{
     SDL_Rect rect;
     int r1;
@@ -62,46 +54,13 @@ typedef struct{
     SDL_Texture* t2;
 } SearchBar;
 
-typedef struct StyleNode StyleNode;
-
-typedef enum{
-    TAB_UNINITIALIZED,
-    TAB_LOADING,
-    TAB_READY
-} TAB_STATE;
-
-typedef struct Tab{
-    char title[20];
-    TAB_STATE state;
-    int scrollY;
-    int MAXHEIGHT;
-    SDL_Color faviconColor;
-    char* src;
-    char* logoSrc;
-    SDL_Surface* s1;
-    SDL_Texture* t1;
-    SDL_Texture* t2;
-    int r1;
-    int r2;
-    StyleNode* stylenodes;
-    struct Tab* next;
-    struct Tab* prev;
-    LayoutNode* hoveredElement;
-    TagNode* DOM;
-    CSSBlockNode* CSOM;
-    LayoutNode* LAYOUT;
-} Tab;
-
-struct ThreadTabData{
-    Tab* tab;
-    char* url;
-};
+typedef struct Tab Tab;
 
 extern SDL_Window* window;
 extern SDL_Renderer* renderer;
 
-extern int WINDOW_W;
-extern int WINDOW_H;
+extern _Atomic int WINDOW_W;
+extern _Atomic int WINDOW_H;
 extern int BORDER_HEIGHT;
 extern int BORDER_PADDING;
 extern int BORDER_ICON_H;
@@ -110,8 +69,6 @@ extern int TAB_WIDTH;
 extern TTF_Font* poppins_regular;
 extern TTF_Font* poppins_bold;
 
-extern SDL_Surface* logoSurface;
-extern SDL_Texture* logoTexture;
 
 extern ImageElms borderIcons;
 extern ImageElms searchIcons;
@@ -123,11 +80,12 @@ extern SDL_Color tab_fg;
 extern int SHOW_SETTINGS_MENU;
 extern int SHOW_SEARCH_SUGGESTION;
 
-void initRenderer();
-void initImageElms(ImageElms *elms);
+int initRenderer(void);
+void shutdownRenderer(void);
+void updateWindowSize(void);
 void drawBorder(Tab* tabHead, int tabOffset);
-void drawSearchBar();
+void drawSearchBar(void);
 void renderPage(Tab* tab);
-void renderSetting();
+void renderSetting(void);
 
 #endif

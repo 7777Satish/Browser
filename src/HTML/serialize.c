@@ -1,3 +1,5 @@
+#include "HTML/utils.h"
+#include "browser/tabs.h"
 #include "HTML/parser.h"
 
 typedef struct

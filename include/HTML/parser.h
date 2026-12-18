@@ -1,20 +1,9 @@
 #ifndef HTML_PARSER_H
 #define HTML_PARSER_H
 
-#include "renderer.h"
 #include "HTML/layout.h"
-#include "HTML/utils.h"
 #include "CSS/parser.h"
 #include "utils/hashmap.h"
-
-typedef struct ItemNode{
-    int isText;
-    int isClosing;
-    char* name;
-    char* content;
-    struct ItemNode* next;
-    struct ItemNode* prev;
-} ItemNode;
 
 typedef struct ContentNode
 {
@@ -28,6 +17,7 @@ typedef struct TagNode{
     int isClosing;
     char* name;
     char* content;
+    char* contentStorage;
     int type;
     Layout layout;
     Styles style;
@@ -43,11 +33,11 @@ typedef struct TagNode{
     struct TagNode* child;
     struct TagNode* parent;
     struct TagNode* lastChild;
-    SDL_Texture* t1;
     Text* text;
 } TagNode;
 
-void parseTag(TagNode *tag);;
+void parseTag(TagNode *tag);
+void freePage(Tab *tab);
 void createDOM(char *file_content, Tab **tab);
 char *serializeParsedHTML(const Tab *tab);
 

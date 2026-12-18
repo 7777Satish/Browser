@@ -23,14 +23,20 @@ typedef struct Text{
     char* content;
     int width;
     int height;
-    Layout layout;
     struct Text* next;
 } Text;
 
+typedef struct PositionedWord
+{
+    Text *word;
+    Layout layout;
+    struct PositionedWord *next;
+} PositionedWord;
+
 typedef struct LineNode
 {
-    Text* text;
-    Text* lastWord;
+    PositionedWord* text;
+    PositionedWord* lastWord;
     struct LineNode* next;
     struct LineNode* prev;
     int width;
@@ -50,12 +56,15 @@ typedef struct LayoutNode{
     struct LayoutNode* parent;
     struct LayoutNode* child;
     struct LayoutNode* lastChild;
+    struct LayoutNode* nextAllocation;
 } LayoutNode;
 
-LayoutNode *createLayoutTree(TagNode *root, LayoutNode *parent, int *hasParentChanged);
+void buildLayout(Tab *tab);
+void freeLayout(LayoutNode *nodes);
+void clearLayoutLines(LayoutNode *node);
 void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent, int onlyOne);
 void printLayoutTree(LayoutNode* root, int off);
-Text *parseText(char *content, TTF_Font *font, SDL_Color fg);
+void freeText(Text *text);
 void renderLayout(LayoutNode *root, Tab *tab);
 
 #endif

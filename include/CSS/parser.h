@@ -4,8 +4,6 @@
 #include "CSS/utils.h"
 #include <SDL2/SDL.h>
 #include <SDL2/SDL2_gfxPrimitives.h>
-#include <SDL2/SDL_image.h>
-#include <SDL2/SDL_ttf.h>
 
 typedef enum {
     DISPLAY_OUTER_BLOCK,
@@ -125,6 +123,7 @@ typedef struct TagNode TagNode;
 
 typedef struct StyleNode{
     TagNode* node;
+    char* normalizedCSS;
     struct StyleNode* next;
 } StyleNode;
 
@@ -139,6 +138,6 @@ void parseRGB(char *str, int start, int end, int *r, int *g, int *b);
 CSSBlockNode *parseFromStyle(const char *source);
 void applyCSOMtoDOM(TagNode *DOM, CSSBlockNode *CSOM);
 CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current);
-CSSBlockNode *parseFromStyle(const char *source);
+void freeCSS(CSSBlockNode *rules);
 
 #endif

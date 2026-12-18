@@ -20,7 +20,8 @@ typedef struct
 
 HashMap* createHashmap();
 uint64_t hashString(const char *str);
-void insertIntoHashmap(HashMap* hashmap, char* key, char* value);
+int insertIntoHashmap(HashMap* hashmap, char* key, char* value);
+void freeHashmap(HashMap *hashmap);
 char* getFromHashmap(HashMap* hashmap, char* key);
 
 #endif
