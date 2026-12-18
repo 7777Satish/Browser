@@ -9,6 +9,7 @@ Santra is an experimental browser engine that parses and renders a subset of HTM
 ## Screenshots
 
 ![Santra Browser Rendering](screenshots/Screenshot%20from%202026-09-06%2018-23-33.png)
+![Santra Browser Rendering](screenshots/santra.gif)
 
 ## Features
 
