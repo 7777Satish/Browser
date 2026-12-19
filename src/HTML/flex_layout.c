@@ -1,11 +1,12 @@
 #include "HTML/formatting.h"
 
 static void layoutFlexRow(LayoutNode *root, int offX, int offY,
-                          double *w, double *h, int fixedHeight)
+                          double *w, double *h, int fixedHeight, int intrinsicWidth)
 {
     LayoutNode *node = root->child;
 
     double totalWidth = 0.0;
+    int autoWidths = 0;
     while (node)
     {
         if (!node->tag)
@@ -20,6 +21,7 @@ static void layoutFlexRow(LayoutNode *root, int offX, int offY,
         }
         else
         {
+            autoWidths++;
             double wdth = 0, hght = 0;
             BFCLayout(node, node->layout.x, node->layout.y, &wdth, &hght, 1, 1);
             totalWidth += node->layout.w + CSSPX(node->tag, marginleft) + CSSPX(node->tag, marginright);
@@ -32,28 +34,15 @@ static void layoutFlexRow(LayoutNode *root, int offX, int offY,
         node = node->next;
     }
 
-    double availWidth = root->layout.w - CSSPX(root->tag, paddingleft) - CSSPX(root->tag, paddingright);
+    double padding = CSSPX(root->tag, paddingleft) + CSSPX(root->tag, paddingright);
+    // During fit-content measurement the parent is still waiting for our width.
+    if (intrinsicWidth)
+        root->layout.w = totalWidth + padding;
 
-    if (totalWidth > availWidth)
-    {
-        double scale = availWidth / totalWidth;
-
-        node = root->child;
-        while (node)
-        {
-            if (!node->tag)
-            {
-                node = node->next;
-                continue;
-            }
-            node->tag->style.width.value = node->layout.w * scale;
-            node->tag->style.width.unit = CSS_PX;
-            node = node->next;
-        }
-    }
+    double availWidth = root->layout.w - padding;
+    double scale = totalWidth > 0 && totalWidth > availWidth ? availWidth / totalWidth : 1.0;
 
     node = root->child;
-
     double maxChildH = 0;
     while (node)
     {
@@ -63,7 +52,17 @@ static void layoutFlexRow(LayoutNode *root, int offX, int offY,
             continue;
         }
         double wdth = 0, hght = 0;
+        CSSLength originalWidth = node->tag->style.width;
+        if (scale < 1.0 || !CSS_NUMERIC(node->tag, width))
+        {
+            double itemWidth = node->layout.w * scale;
+            if (scale == 1.0 && autoWidths > 0)
+                itemWidth += (availWidth - totalWidth) / autoWidths;
+            double contentWidth = itemWidth - CSSPX(node->tag, paddingleft) - CSSPX(node->tag, paddingright);
+            node->tag->style.width = makeCSSLength(contentWidth > 0 ? contentWidth : 0, CSS_PX);
+        }
         BFCLayout(node, offX, offY, &wdth, &hght, 0, 1);
+        node->tag->style.width = originalWidth;
         double outerH = node->layout.h + CSSPX(node->tag, margintop) + CSSPX(node->tag, marginbottom);
         if (outerH > maxChildH)
             maxChildH = outerH;
@@ -176,7 +175,7 @@ static void layoutFlexColumn(LayoutNode *root, int offX, int offY, double y,
     *h = root->layout.h;
 }
 
-void FlexLayout(LayoutNode *root, double x, double y, double *w, double *h)
+void FlexLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent)
 {
     if (!root)
         return;
@@ -203,5 +202,5 @@ void FlexLayout(LayoutNode *root, double x, double y, double *w, double *h)
     if (root->tag->style.flexDirection)
         layoutFlexColumn(root, offX, offY, y, w, h, fixedHeight);
     else
-        layoutFlexRow(root, offX, offY, w, h, fixedHeight);
+        layoutFlexRow(root, offX, offY, w, h, fixedHeight, fitContent && !CSS_NUMERIC(root->tag, width));
 }

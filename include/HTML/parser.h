@@ -1,6 +1,8 @@
 #ifndef HTML_PARSER_H
 #define HTML_PARSER_H
 
+#include <stdatomic.h>
+
 #include "HTML/layout.h"
 #include "CSS/parser.h"
 #include "utils/hashmap.h"
@@ -38,7 +40,7 @@ typedef struct TagNode{
 
 void parseTag(TagNode *tag);
 void freePage(Tab *tab);
-void createDOM(char *file_content, Tab **tab);
+void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled);
 char *serializeParsedHTML(const Tab *tab);
 
 #endif

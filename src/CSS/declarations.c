@@ -196,8 +196,10 @@ static void applyDeclaration(TagNode *tag, const char *key, char *value)
                                 !strcasecmp(value, "flex-start") ? 1 : 0;
     else if (!strcasecmp(key, "color") || !strcasecmp(key, "background"))
     {
-        int r = 0, g = 0, b = 0, a = 255;
+        int r = -1, g = 0, b = 0, a = 255;
         parseColor(value, 0, (int)strlen(value), &r, &g, &b, &a);
+        if (r < 0) // No recognized color was parsed.
+            return;
         if (!strcasecmp(key, "color"))
             tag->style.color = (SDL_Color){r, g, b, a};
         else

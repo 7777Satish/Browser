@@ -5,6 +5,7 @@
 
 static void drawFrame(void)
 {
+    updateTabLoads();
     updateWindowSize();
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderClear(renderer);
@@ -54,6 +55,7 @@ int main(void)
         drawFrame();
     }
 
+    SDL_HideWindow(window);
     clearTabs();
     networkShutdown();
     shutdownRenderer();

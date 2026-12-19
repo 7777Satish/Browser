@@ -53,7 +53,18 @@ static size_t writeResponse(void *contents, size_t size, size_t nmemb, void *use
     return total;
 }
 
-static char *fetchSite(const char *url)
+static int checkCancellation(void *context, curl_off_t downloadTotal, curl_off_t downloaded,
+                             curl_off_t uploadTotal, curl_off_t uploaded)
+{
+    (void)downloadTotal;
+    (void)downloaded;
+    (void)uploadTotal;
+    (void)uploaded;
+    const atomic_bool *cancelled = context;
+    return atomic_load(cancelled);
+}
+
+static char *fetchSite(const char *url, const atomic_bool *cancelled)
 {
     CURL *curl = curl_easy_init();
 
@@ -68,6 +79,13 @@ static char *fetchSite(const char *url)
     curl_easy_setopt(curl, CURLOPT_URL, url);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeResponse);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    if (cancelled)
+    {
+        curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, checkCancellation);
+        curl_easy_setopt(curl, CURLOPT_XFERINFODATA, cancelled);
+    }
 
     /* Follow redirects */
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -128,9 +146,9 @@ static char *readLocalFile(const char *path)
     return content;
 }
 
-char *fetchUrlSync(const char *url)
+char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
 {
-    if (!url)
+    if (!url || (cancelled && atomic_load(cancelled)))
         return NULL;
     if (!strncasecmp(url, "file://", 7))
         return readLocalFile(url + 7);
@@ -138,5 +156,5 @@ char *fetchUrlSync(const char *url)
         url += 7;
     else if (!strncasecmp(url, "https://", 8))
         url += 8;
-    return fetchSite(url);
+    return fetchSite(url, cancelled);
 }

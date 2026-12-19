@@ -45,7 +45,7 @@ To try your own page, save this as `/tmp/santra-example.html` and open `file:///
 </html>
 ```
 
-Pressing Enter again for the same address while it loads keeps that request in progress. If you submit a different address, Santra keeps the latest destination and starts it once the current load ends and the tab is active. Closing the tab or quitting can still wait for the current load.
+Pressing Enter again for the same address keeps its current load in progress. Submitting a different address starts a new load without waiting for the old one. Closing a loading tab removes it immediately and cancels its request.
 
 ## Shortcuts
 

@@ -11,21 +11,85 @@ int tabOffset = 0;
 
 static int nextDefaultPage = 5;
 
-static void waitForTabLoad(Tab *tab)
+struct TabLoad
 {
-    if (tab->loader)
+    Tab page;
+    SDL_Thread *thread;
+    atomic_bool cancelled;
+    atomic_bool finished;
+    struct TabLoad *next;
+};
+
+static TabLoad *cancelledLoads;
+
+static void cancelTabLoad(Tab *tab)
+{
+    TabLoad *load = tab->load;
+    if (load)
     {
-        SDL_WaitThread(tab->loader, NULL);
-        tab->loader = NULL;
+        tab->load = NULL;
+        atomic_store(&load->cancelled, 1);
+        load->next = cancelledLoads;
+        cancelledLoads = load;
     }
+}
+
+static void finishTabLoad(TabLoad *load, Tab *tab)
+{
+    SDL_WaitThread(load->thread, NULL);
+    if (tab)
+    {
+        tab->DOM = load->page.DOM;
+        tab->CSOM = load->page.CSOM;
+        tab->LAYOUT = load->page.LAYOUT;
+        tab->layoutAllocations = load->page.layoutAllocations;
+        tab->stylenodes = load->page.stylenodes;
+        tab->titleSurface = load->page.titleSurface;
+        tab->MAXHEIGHT = load->page.MAXHEIGHT;
+        tab->load = NULL;
+        tab->state = TAB_READY;
+    }
+    else
+    {
+        freePage(&load->page);
+    }
+    free(load->page.src);
+    free(load);
+}
+
+static void collectCancelledLoads(int wait)
+{
+    TabLoad **next = &cancelledLoads;
+    while (*next)
+    {
+        TabLoad *load = *next;
+        if (wait || atomic_load(&load->finished))
+        {
+            *next = load->next;
+            finishTabLoad(load, NULL);
+        }
+        else
+        {
+            next = &load->next;
+        }
+    }
+}
+
+void updateTabLoads(void)
+{
+    for (Tab *tab = tabHead; tab; tab = tab->next)
+    {
+        if (tab->load && atomic_load(&tab->load->finished))
+            finishTabLoad(tab->load, tab);
+    }
+    collectCancelledLoads(0);
 }
 
 static void destroyTab(Tab *tab)
 {
-    waitForTabLoad(tab);
+    cancelTabLoad(tab);
     freePage(tab);
     free(tab->src);
-    free(tab->pendingURL);
     SDL_DestroyTexture(tab->titleTexture);
     SDL_DestroyTexture(tab->logoTexture);
     free(tab);
@@ -49,7 +113,7 @@ void addTab(const char *title, const char *logoSrc)
         return;
     }
 
-    atomic_init(&tab->state, TAB_UNINITIALIZED);
+    tab->state = TAB_UNINITIALIZED;
     tab->titleTexture = loadTabTexture(TTF_RenderUTF8_Blended(poppins_bold, title, tab_fg));
     if (!tab->titleTexture)
     {
@@ -94,69 +158,57 @@ void addTab(const char *title, const char *logoSrc)
     nextDefaultPage = (nextDefaultPage + 1) % 6;
 }
 
-static void replaceTabPage(Tab *tab, char *url)
+void navigateTab(Tab *tab, char *url)
 {
-    waitForTabLoad(tab);
+    if (!tab || !url || (tab->load && strcmp(url, tab->src) == 0))
+    {
+        free(url);
+        return;
+    }
+
+    cancelTabLoad(tab);
     freePage(tab);
     free(tab->src);
     tab->src = url;
     tab->state = TAB_UNINITIALIZED;
 }
 
-void navigateTab(Tab *tab, char *url)
-{
-    if (!tab)
-    {
-        free(url);
-        return;
-    }
-
-    free(tab->pendingURL);
-    tab->pendingURL = NULL;
-
-    if (tab->state == TAB_LOADING)
-    {
-        if (url && tab->src && strcmp(url, tab->src) == 0)
-            free(url);
-        else
-            tab->pendingURL = url;
-        return;
-    }
-
-    replaceTabPage(tab, url);
-}
-
 static int loadTab(void *arg)
 {
-    Tab *tab = arg;
-    char *source = fetchUrlSync(tab->src);
-    createDOM(source, &tab);
+    TabLoad *load = arg;
+    char *source = fetchUrlSync(load->page.src, &load->cancelled);
+    createDOM(source, &load->page, &load->cancelled);
     free(source);
-    tab->state = TAB_READY;
+    atomic_store(&load->finished, 1);
     return 0;
 }
 
 void startTabLoad(Tab *tab)
 {
-    TAB_STATE state = tab->state;
-    if (state == TAB_LOADING)
+    if (tab->state != TAB_UNINITIALIZED)
         return;
 
-    if (tab->pendingURL)
+    TabLoad *load = calloc(1, sizeof(*load));
+    if (!load)
+        return;
+    load->page.src = strdup(tab->src);
+    if (!load->page.src)
     {
-        char *url = tab->pendingURL;
-        tab->pendingURL = NULL;
-        replaceTabPage(tab, url);
-    }
-    else if (state != TAB_UNINITIALIZED)
-    {
+        free(load);
         return;
     }
 
+    atomic_init(&load->cancelled, 0);
+    atomic_init(&load->finished, 0);
+    load->thread = SDL_CreateThread(loadTab, "page loader", load);
+    if (!load->thread)
+    {
+        free(load->page.src);
+        free(load);
+        return;
+    }
+    tab->load = load;
     tab->state = TAB_LOADING;
-    tab->loader = SDL_CreateThread(loadTab, "page loader", tab);
-    if (!tab->loader)
-        tab->state = TAB_UNINITIALIZED;
 }
 
 void closeTab(Tab *tab)
@@ -198,5 +250,6 @@ void clearTabs(void)
 {
     while (tabHead)
         closeTab(tabHead);
+    collectCancelledLoads(1);
     tabOffset = 0;
 }

@@ -66,7 +66,7 @@ static void layoutBlock(LayoutNode *node, int x, int y, int fitContent)
 
     if (node->tag->style.displayInner == DISPLAY_INNER_FLEX)
     {
-        FlexLayout(node, node->layout.x, node->layout.y, &width, &height);
+        FlexLayout(node, node->layout.x, node->layout.y, &width, &height, fitContent || ownFit);
     }
     else
     {

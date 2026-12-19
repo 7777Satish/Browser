@@ -73,7 +73,7 @@ static void appendChild(TagNode *parent, TagNode *child)
     child->prev = last;
 }
 
-static int collectStylesheet(Tab *tab, TagNode *tag)
+static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelled)
 {
     if (!tag->name)
         return 1;
@@ -90,7 +90,7 @@ static int collectStylesheet(Tab *tab, TagNode *tag)
 
         char *href = getFromHashmap(tag->attributes, "href");
         char *url = href ? resolveURL(tab->src, href) : NULL;
-        text->contentStorage = url ? fetchUrlSync(url) : NULL;
+        text->contentStorage = url ? fetchUrlSync(url, cancelled) : NULL;
         text->content = text->contentStorage;
         free(url);
         tag->child = text;
@@ -140,11 +140,14 @@ static TagNode *closingParent(TagNode *parent, const char *name)
     return parent;
 }
 
-static int buildDOM(Tab *tab, ItemNode *tokens)
+static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
 {
     TagNode *parent = NULL;
     for (ItemNode *token = tokens; token; token = token->next)
     {
+        if (cancelled && atomic_load(cancelled))
+            return 0;
+
         TagNode *tag = calloc(1, sizeof(*tag));
         if (!tag)
             return 0;
@@ -170,7 +173,7 @@ static int buildDOM(Tab *tab, ItemNode *tokens)
             if (tag->isText)
                 continue;
             parent = tag;
-            if (!collectStylesheet(tab, tag))
+            if (!collectStylesheet(tab, tag, cancelled))
                 return 0;
         }
 
@@ -187,10 +190,13 @@ static int buildDOM(Tab *tab, ItemNode *tokens)
     return 1;
 }
 
-static void applyStyles(Tab *tab)
+static void applyStyles(Tab *tab, const atomic_bool *cancelled)
 {
     for (StyleNode *style = tab->stylenodes; style; style = style->next)
     {
+        if (cancelled && atomic_load(cancelled))
+            return;
+
         if (!style->node->child || !style->node->child->content)
             continue;
 
@@ -211,21 +217,23 @@ static void applyStyles(Tab *tab)
     parseCSS(tab->DOM);
 }
 
-void createDOM(char *source, Tab **tab)
+void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled)
 {
-    if (!tab || !*tab || !source)
+    if (!source || (cancelled && atomic_load(cancelled)))
         return;
 
     ItemNode *tokens = tokenizeHTML(source);
-    int built = buildDOM(*tab, tokens);
+    int built = buildDOM(tab, tokens, cancelled);
     freeTokens(tokens);
     if (!built)
     {
-        fprintf(stderr, "createDOM: failed to build document\n");
-        freePage(*tab);
+        if (!cancelled || !atomic_load(cancelled))
+            fprintf(stderr, "createDOM: failed to build document\n");
+        freePage(tab);
         return;
     }
 
-    applyStyles(*tab);
-    buildLayout(*tab);
+    applyStyles(tab, cancelled);
+    if (!cancelled || !atomic_load(cancelled))
+        buildLayout(tab);
 }
